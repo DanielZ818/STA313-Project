@@ -1,0 +1,11 @@
+/* ============================================================================
+ * Figure 1 (Map View) Styles — Owned by Tanmay
+ * Keep all rules scoped under .atlas-map-shell to avoid affecting other views.
+ * ========================================================================== */
+
+.atlas-map-shell {
+  position: relative;
+}
+
+/* Add styles for floating left filter/legend panel, top-right info box,
+ * selected school detail card, and bottom school-year timeline bar here. */

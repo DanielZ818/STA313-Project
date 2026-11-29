@@ -1,0 +1,15 @@
+# RStudio & R session artifacts
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj.user
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local Shiny / rsconnect cache
+rsconnect/
+*.log

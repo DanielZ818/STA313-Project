@@ -1,0 +1,68 @@
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tibble)
+  library(scales)
+})
+
+root_dir <- if (dir.exists("R")) "." else "../.."
+source(file.path(root_dir, "R/00_config.R"))
+source(file.path(root_dir, "R/01_data_loader.R"))
+source(file.path(root_dir, "R/03_utils_format.R"))
+source(file.path(root_dir, "R/mod_matcher.R"))
+
+atlas_data <- load_atlas_data(file.path(root_dir, "data"))
+
+test_that("derived .rds tables load with expected counts and leading zeroes", {
+  expect_equal(nrow(atlas_data$schools), 39072L)
+  expect_true(is.character(atlas_data$schools$school_number))
+  expect_true(is.character(atlas_data$schools$board_number))
+
+  n_mapped_2425 <- atlas_data$schools |>
+    filter(.data$year == "2024-2025", .data$has_coords) |>
+    nrow()
+  expect_equal(n_mapped_2425, 4941L)
+
+  agincourt <- get_school_record(atlas_data$schools, "004499", "2024-2025")
+  expect_equal(nrow(agincourt), 1L)
+  expect_equal(agincourt$school_name, "Agincourt Junior Public School")
+  expect_equal(agincourt$board_number, "B66052")
+
+  expect_true(all(atlas_data$elementary$school_level == "Elementary"))
+  expect_equal(nrow(atlas_data$elementary), 31918L)
+})
+
+test_that("board_medians returns valid medians for Toronto DSB Elementary", {
+  bm <- get_board_median(atlas_data$board_medians, "B66052", "Elementary", "2024-2025")
+  expect_equal(nrow(bm), 1L)
+  expect_true(bm$median_low_income > 0 && bm$median_low_income < 1)
+  expect_true(bm$n_schools > 400L)
+})
+
+test_that("formatters and binner handle 0-1 scale, NA, and SP properly", {
+  expect_equal(fmt_pct(c(0.15, NA, 0)), c("15%", "No data", "0%"))
+  expect_equal(fmt_pp_diff(c(-0.10, 0.05, 0, NA)), c("-10 pp", "+5 pp", "0 pp", "No data"))
+  expect_equal(fmt_pp_diff(0.0167, digits = 1L, signed = FALSE), "1.7 pp")
+  expect_equal(
+    fmt_enrolment(c(175, NA, NA), c("reported", "suppressed", "unavailable")),
+    c("175", "Suppressed (SP)", "No data")
+  )
+
+  bins <- bin_background_share(c(0.04, 0.05, 0.15, 0.20, NA))
+  expect_equal(
+    as.character(bins),
+    c("Below 5%", "5 to under 10%", "10 to under 20%", "20% or more", "No reported value")
+  )
+})
+
+test_that("rank_similar_schools ranks North Agincourt #1 for Agincourt in 2024-2025", {
+  matches <- rank_similar_schools(
+    matching_pool = atlas_data$matching_pool,
+    anchor_school_id = "004499",
+    year = "2024-2025"
+  )
+  expect_gt(nrow(matches), 0L)
+  expect_equal(matches$rank[[1L]], 1L)
+  expect_equal(matches$school_number[[1L]], "403075")
+  expect_equal(matches$school_name[[1L]], "North Agincourt Junior Public School")
+  expect_equal(matches$avg_gap[[1L]], 0)
+})

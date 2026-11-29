@@ -1,0 +1,12 @@
+report.pdf
+cleaned_data/
+data-raw/
+dev/
+tests/
+scripts/
+README.md
+STYLE_GUIDE.md
+.git/
+.gitignore
+.Rproj.user/
+ontario-school-atlas.Rproj

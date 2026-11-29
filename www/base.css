@@ -1,0 +1,245 @@
+/* ============================================================================
+ * Base design system for Ontario School Atlas (matches report.pdf & mockfigures)
+ * Owned by: Daniel (Framework). Teammates should add view-specific rules to
+ * their own www/<view>.css file rather than editing base.css.
+ * ========================================================================== */
+
+:root {
+  --atlas-ink: #203F3B;
+  --atlas-ink-strong: #21413C;
+  --atlas-ink-muted: #536A64;
+  --atlas-school-a: #206B62;
+  --atlas-school-b: #A94F2F;
+  --atlas-canvas: #F4F6F1;
+  --atlas-surface: #FFFFFF;
+  --atlas-surface-tint: #EDF3EE;
+  --atlas-surface-pill: #E5ECE6;
+  --atlas-highlight: #E8F0EA;
+  --atlas-border: #CFDAD2;
+  --atlas-hairline: #DCE5DF;
+  --atlas-missing: #9FB1A8;
+  --atlas-bin-1: #ACC5BA;
+  --atlas-bin-2: #52877B;
+  --atlas-bin-3: #286D64;
+  --atlas-bin-4: #203F3B;
+  --atlas-radius: 10px;
+  --atlas-shadow: 0 2px 10px rgba(32, 63, 59, 0.06);
+}
+
+html, body {
+  background-color: var(--atlas-canvas);
+  color: var(--atlas-ink);
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Subtle sticky topbar */
+.atlas-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--atlas-hairline);
+}
+
+.atlas-topbar-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0.45rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.atlas-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.atlas-brand-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  letter-spacing: -0.01em;
+}
+
+.atlas-brand-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--atlas-ink-muted);
+}
+
+.atlas-topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.atlas-nav-btn.btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--atlas-ink-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.atlas-nav-btn.btn:hover {
+  background-color: var(--atlas-surface-pill);
+  color: var(--atlas-ink-strong);
+}
+
+.atlas-nav-btn.btn.is-active {
+  background-color: var(--atlas-school-a);
+  color: #FFFFFF;
+}
+
+/* Standard view container */
+.atlas-view {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 2rem;
+}
+
+.atlas-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--atlas-ink-muted);
+  margin-bottom: 0.2rem;
+}
+
+.atlas-title {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin: 0 0 0.25rem;
+  letter-spacing: -0.015em;
+}
+
+.atlas-subtitle {
+  font-size: 0.94rem;
+  color: var(--atlas-ink-muted);
+  margin: 0;
+}
+
+/* Surfaces & cards */
+.atlas-card {
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  padding: 1.15rem 1.25rem;
+  box-shadow: var(--atlas-shadow);
+}
+
+.atlas-panel {
+  background: var(--atlas-surface-tint);
+  border: 1px solid var(--atlas-hairline);
+  border-radius: 8px;
+  padding: 0.8rem 1rem;
+}
+
+/* School A (teal) & School B (rust) identity cards */
+.atlas-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0.9rem;
+}
+
+.atlas-school-card {
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  padding: 0.95rem 1.1rem;
+  box-shadow: var(--atlas-shadow);
+}
+
+.atlas-school-a {
+  border-left: 5px solid var(--atlas-school-a);
+}
+
+.atlas-school-a .atlas-kicker {
+  color: var(--atlas-school-a);
+}
+
+.atlas-school-b {
+  border-left: 5px solid var(--atlas-school-b);
+}
+
+.atlas-school-b .atlas-kicker {
+  color: var(--atlas-school-b);
+}
+
+/* Buttons, pills, and footnotes */
+.atlas-btn-primary.btn {
+  background-color: var(--atlas-school-a);
+  border-color: var(--atlas-school-a);
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 0.45rem 0.95rem;
+}
+
+.atlas-btn-primary.btn:hover,
+.atlas-btn-primary.btn:focus {
+  background-color: var(--atlas-ink-strong);
+  border-color: var(--atlas-ink-strong);
+  color: #FFFFFF;
+}
+
+.atlas-btn-ghost.btn {
+  background-color: var(--atlas-surface-pill);
+  border-color: var(--atlas-border);
+  color: var(--atlas-ink);
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 0.45rem 0.9rem;
+}
+
+.atlas-btn-ghost.btn:hover {
+  background-color: var(--atlas-highlight);
+  color: var(--atlas-ink-strong);
+}
+
+.atlas-pill-tab,
+.atlas-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: var(--atlas-surface-pill);
+  color: var(--atlas-ink);
+  border: 1px solid var(--atlas-border);
+  border-radius: 8px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.atlas-pill-tab.is-active,
+.atlas-toggle-pill.is-selected {
+  background-color: var(--atlas-school-a);
+  border-color: var(--atlas-school-a);
+  color: #FFFFFF;
+}
+
+.atlas-footnote {
+  font-size: 0.78rem;
+  color: var(--atlas-ink-muted);
+}
+
+.atlas-todo-slot {
+  border: 1.5px dashed var(--atlas-school-a);
+  background-color: var(--atlas-surface-tint);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  font-size: 0.9rem;
+  color: var(--atlas-ink);
+}
