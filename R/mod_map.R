@@ -27,8 +27,166 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 1 of 15 (skeleton). The map itself arrives in later steps.
+# STATUS: Step 2 of 15 (data helpers). The map itself arrives in later steps.
 # ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# Data helpers (pure functions: no Shiny, easy to test in the console)
+# ------------------------------------------------------------------------------
+# These reuse Daniel's shared pieces instead of re-inventing them:
+#   R/00_config.R       -> bin_background_share(), ATLAS_BIN_LABELS,
+#                          ATLAS_MISSING_LABEL, ATLAS_PALETTE (colours)
+#   R/03_utils_format.R -> fmt_pct(), fmt_enrolment()
+#   data/board_medians.rds (atlas_data$board_medians) -> board medians
+
+# The five colour classes, in legend order, with the fill colour of each.
+# Built from Daniel's palette so the whole app shares one set of colours.
+MAP_CLASS_FILLS <- setNames(
+  c(ATLAS_PALETTE$bins, ATLAS_PALETTE$missing),
+  c(ATLAS_BIN_LABELS, ATLAS_MISSING_LABEL)
+)
+
+# The two background measures Figure 1 can colour by:
+# column name in atlas_data$schools = label shown to users.
+MAP_MEASURES <- c(
+  pct_low_income    = "Low-income share",
+  pct_no_credential = "Parents: no credential"
+)
+
+
+#' Put each share (0-1) into one of the five colour classes
+#'
+#' @param x Numeric vector on the 0-1 scale (NA = not reported).
+#' @return Character vector: "Below 5%", "5 to under 10%", "10 to under 20%",
+#'   "20% or more" or "No reported value".
+#' @examples map_colour_class(c(0.02, 0.05, 0.15, 0.4, NA))
+map_colour_class <- function(x) {
+  # Daniel's binning (left-closed: exactly 0.05 goes in "5 to under 10%")
+  as.character(bin_background_share(x))
+}
+
+
+#' Look up the fill colour (hex) for each colour class
+#'
+#' @param class Character vector of class labels from map_colour_class().
+#' @return Character vector of hex colours (unknown labels get the grey).
+map_class_fill <- function(class) {
+  fill <- unname(MAP_CLASS_FILLS[class])
+  fill[is.na(fill)] <- MAP_CLASS_FILLS[[ATLAS_MISSING_LABEL]]
+  fill
+}
+
+
+#' Shorten a school name for map labels ("Agincourt Junior Public School"
+#' -> "Agincourt Junior PS")
+#'
+#' Only the common ending is abbreviated; the rest of the name is kept.
+#'
+#' @param school_name Character vector of full school names.
+#' @return Character vector of short names.
+map_short_name <- function(school_name) {
+  # Ending to look for = abbreviation (checked in this order, at the end only)
+  endings <- c(
+    "Public School"        = "PS",
+    "Elementary School"    = "ES",
+    "Catholic School"      = "CS",
+    "Secondary School"     = "SS",
+    "High School"          = "HS",
+    "Collegiate Institute" = "CI",
+    "Middle School"        = "MS"
+  )
+  out <- school_name
+  for (ending in names(endings)) {
+    pattern <- paste0(" ", ending, "$")  # "$" = only at the end of the name
+    out <- sub(pattern, paste0(" ", endings[[ending]]), out)
+  }
+  out
+}
+
+
+#' Board medians of the two background measures, by board x level x year
+#'
+#' Daniel's pipeline already computes these (median across the board's schools
+#' at the same school level in the same year, NAs ignored), so we just keep
+#' the columns the map needs. Call it once when the module starts.
+#'
+#' @param atlas_data The list from load_atlas_data().
+#' @return Data frame: year, board_number, school_level,
+#'   board_median_low_income, board_median_no_credential.
+map_board_medians <- function(atlas_data) {
+  atlas_data$board_medians |>
+    select(
+      "year", "board_number", "school_level",
+      board_median_low_income    = "median_low_income",
+      board_median_no_credential = "median_no_credential"
+    )
+}
+
+
+#' Schools that can be drawn on the map for one year, after the filters
+#'
+#' @param atlas_data The list from load_atlas_data().
+#' @param year Character school year, e.g. "2024-2025".
+#' @param filters List like app_state$map_filters: `board` (a board_number),
+#'   `school_type`, `school_level`. "ALL" (or NULL) means "don't filter".
+#'   Other entries (e.g. `colour_by`) are ignored here.
+#' @return One row per mappable school, with ids, labels, coordinates, both
+#'   measures (0-1), display strings, and a colour class + fill per measure.
+map_points <- function(atlas_data, year, filters = list()) {
+  # TRUE when a filter is actually set (not NULL, not "ALL")
+  is_set <- function(value) !is.null(value) && !identical(value, "ALL")
+
+  pts <- atlas_data$schools |>
+    filter(.data$year == .env$year, .data$has_coords)  # no coords = can't map
+
+  if (is_set(filters$board)) {
+    pts <- filter(pts, .data$board_number == .env$filters$board)
+  }
+  if (is_set(filters$school_type)) {
+    pts <- filter(pts, .data$school_type == .env$filters$school_type)
+  }
+  if (is_set(filters$school_level)) {
+    pts <- filter(pts, .data$school_level == .env$filters$school_level)
+  }
+
+  pts |>
+    transmute(
+      id           = .data$school_number,   # 6-character id (= school_a_id)
+      name         = .data$school_name,
+      short_name   = map_short_name(.data$school_name),
+      board_number = .data$board_number,
+      board_name   = .data$board_name,
+      school_type  = .data$school_type,
+      school_level = .data$school_level,
+      grade_range  = .data$grade_range,
+      city         = .data$city,
+      latitude     = .data$latitude,
+      longitude    = .data$longitude,
+
+      # Enrolment text for the detail card
+      enrolment_text = if_else(
+        .data$enrolment_status == "reported" & !is.na(.data$enrolment),
+        paste(fmt_enrolment(.data$enrolment, .data$enrolment_status),
+              "students enrolled"),
+        "Enrolment not reported"
+      ),
+
+      # The two measures, kept on the 0-1 scale (NA = not reported)
+      low_income    = .data$pct_low_income,
+      no_credential = .data$pct_no_credential,
+
+      # Display strings (0.15 -> "15%"; NA -> "No reported value", never 0)
+      low_income_text    = fmt_pct(.data$pct_low_income, na_label = ATLAS_MISSING_LABEL),
+      no_credential_text = fmt_pct(.data$pct_no_credential, na_label = ATLAS_MISSING_LABEL),
+
+      # Colour class and fill for each measure
+      low_income_class    = map_colour_class(.data$pct_low_income),
+      low_income_fill     = map_class_fill(.data$low_income_class),
+      no_credential_class = map_colour_class(.data$pct_no_credential),
+      no_credential_fill  = map_class_fill(.data$no_credential_class)
+    )
+}
 
 
 # ------------------------------------------------------------------------------
