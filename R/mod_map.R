@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 3 of 15 (province base map).
+# STATUS: Step 4 of 15 (school dots and map key).
 # ==============================================================================
 
 
@@ -195,13 +195,38 @@ map_points <- function(atlas_data, year, filters = list()) {
 # ------------------------------------------------------------------------------
 # UI
 # ------------------------------------------------------------------------------
+
+#' Map key card: one swatch per colour class
+#'
+#' @param measure_label Name of the measure the dots are coloured by.
+map_key_ui <- function(measure_label) {
+  items <- lapply(names(MAP_CLASS_FILLS), function(class) {
+    tags$li(
+      span(
+        class = "atlas-map-key-swatch",
+        style = paste0("background-color: ", MAP_CLASS_FILLS[[class]], ";")
+      ),
+      class
+    )
+  })
+
+  div(
+    class = "atlas-map-key",
+    h2(class = "atlas-map-key-title", "Map key"),
+    div(class = "atlas-map-key-measure", measure_label),
+    tags$ul(class = "atlas-map-key-list", items),
+    p(class = "atlas-map-key-note", "One dot = one school")
+  )
+}
+
 mod_map_ui <- function(id) {
   ns <- NS(id)  # adds the module id ("map") to every input/output id
 
   # All map.css rules are scoped under .atlas-map-shell.
   div(
     class = "atlas-view atlas-map-shell",
-    leafletOutput(ns("map"), width = "100%", height = "100%")
+    leafletOutput(ns("map"), width = "100%", height = "100%"),
+    map_key_ui(MAP_MEASURES[["pct_low_income"]])
   )
 }
 
@@ -253,6 +278,23 @@ mod_map_server <- function(id, app_state, atlas_data) {
         fitBounds(
           MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
           MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
+        )
+    })
+
+    year_points <- reactive({
+      map_points(atlas_data, app_state$year)
+    })
+
+    # Redraw only the school layer, so the view stays where the user left it.
+    observe({
+      leafletProxy("map", data = year_points()) |>
+        clearGroup("schools") |>
+        addCircleMarkers(
+          lng = ~longitude, lat = ~latitude,
+          group = "schools",
+          radius = 4,
+          fillColor = ~low_income_fill, fillOpacity = 1,
+          color = "#FFFFFF", weight = 1, opacity = 1
         )
     })
   })

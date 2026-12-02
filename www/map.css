@@ -22,3 +22,59 @@ body:has(.atlas-topbar) .atlas-map-shell {
   background: #E9ECE6;
   font-family: inherit;
 }
+
+/* Map key (bottom left) */
+.atlas-map-shell .atlas-map-key {
+  position: absolute;
+  left: 1rem;
+  bottom: 1.5rem;
+  z-index: 1000;
+  min-width: 190px;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  box-shadow: var(--atlas-shadow);
+  padding: 0.85rem 1rem;
+}
+
+.atlas-map-shell .atlas-map-key-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin: 0;
+}
+
+.atlas-map-shell .atlas-map-key-measure {
+  font-size: 0.8rem;
+  color: var(--atlas-ink-muted);
+  margin-bottom: 0.5rem;
+}
+
+.atlas-map-shell .atlas-map-key-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.atlas-map-shell .atlas-map-key-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.atlas-map-shell .atlas-map-key-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #FFFFFF;
+  box-shadow: 0 0 0 1px var(--atlas-border);
+  flex-shrink: 0;
+}
+
+.atlas-map-shell .atlas-map-key-note {
+  font-size: 0.78rem;
+  color: var(--atlas-ink-muted);
+  margin: 0.5rem 0 0;
+}
