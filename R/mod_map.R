@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 5 of 15 (clusters at province zoom).
+# STATUS: Step 6 of 15 (clusters coloured by median share).
 # ==============================================================================
 
 
@@ -195,6 +195,22 @@ map_points <- function(atlas_data, year, filters = list()) {
 }
 
 
+#' JavaScript for the cluster icons (see www/leaflet_clusters.js)
+#'
+#' Passes our colour classes to atlasClusterIcon() so the JS uses the same
+#' breaks and colours as the dots and the key.
+map_cluster_icon_js <- function() {
+  inner_breaks <- ATLAS_BIN_BREAKS[is.finite(ATLAS_BIN_BREAKS)]
+  classes <- sprintf(
+    "{breaks: [%s], fills: [%s], missing: '%s'}",
+    paste(inner_breaks, collapse = ", "),
+    paste0("'", ATLAS_PALETTE$bins, "'", collapse = ", "),
+    ATLAS_PALETTE$missing
+  )
+  JS(sprintf("function (cluster) { return atlasClusterIcon(cluster, %s); }", classes))
+}
+
+
 # ------------------------------------------------------------------------------
 # UI
 # ------------------------------------------------------------------------------
@@ -298,7 +314,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
           radius = 4,
           fillColor = ~low_income_fill, fillOpacity = 1,
           color = "#FFFFFF", weight = 1, opacity = 1,
+          # Each marker carries its value so the cluster icon can take the median.
+          options = pathOptions(shareValue = ~low_income),
           clusterOptions = markerClusterOptions(
+            iconCreateFunction = map_cluster_icon_js(),
             disableClusteringAtZoom = MAP_DOTS_ZOOM,
             # Smaller than the default 80px so the province view shows
             # regional clusters instead of a few giant ones.
