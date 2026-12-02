@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 4 of 15 (school dots and map key).
+# STATUS: Step 5 of 15 (clusters at province zoom).
 # ==============================================================================
 
 
@@ -56,6 +56,9 @@ MAP_MEASURES <- c(
 
 # Ontario's bounding box (lng/lat), used for the province view.
 MAP_ONTARIO_BOUNDS <- list(lng1 = -95.16, lat1 = 41.68, lng2 = -74.34, lat2 = 56.86)
+
+# Zoom level (about city-district scale) where clusters break into single dots.
+MAP_DOTS_ZOOM <- 12
 
 
 #' Put each share (0-1) into one of the five colour classes
@@ -294,7 +297,16 @@ mod_map_server <- function(id, app_state, atlas_data) {
           group = "schools",
           radius = 4,
           fillColor = ~low_income_fill, fillOpacity = 1,
-          color = "#FFFFFF", weight = 1, opacity = 1
+          color = "#FFFFFF", weight = 1, opacity = 1,
+          clusterOptions = markerClusterOptions(
+            disableClusteringAtZoom = MAP_DOTS_ZOOM,
+            # Smaller than the default 80px so the province view shows
+            # regional clusters instead of a few giant ones.
+            maxClusterRadius = 40,
+            spiderfyOnMaxZoom = FALSE,
+            showCoverageOnHover = FALSE,
+            chunkedLoading = TRUE
+          )
         )
     })
   })
