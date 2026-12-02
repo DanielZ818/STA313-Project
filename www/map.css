@@ -94,3 +94,41 @@ body:has(.atlas-topbar) .atlas-map-shell {
   font-weight: 700;
   box-sizing: border-box;
 }
+
+/* School-year timeline (bottom centre) */
+.atlas-map-shell .atlas-map-timeline {
+  position: absolute;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: min(820px, calc(100% - 2rem));
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  box-shadow: var(--atlas-shadow);
+  padding: 0.6rem 1.25rem 0.2rem;
+}
+
+.atlas-map-shell .atlas-map-timeline-text {
+  flex-shrink: 0;
+}
+
+.atlas-map-shell .atlas-map-timeline-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+}
+
+.atlas-map-shell .atlas-map-timeline-hint {
+  font-size: 0.8rem;
+  color: var(--atlas-ink-muted);
+}
+
+.atlas-map-shell .atlas-map-timeline .form-group {
+  flex: 1;
+  margin-bottom: 0;
+}

@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 6 of 15 (clusters coloured by median share).
+# STATUS: Step 7 of 15 (school-year timeline).
 # ==============================================================================
 
 
@@ -195,6 +195,15 @@ map_points <- function(atlas_data, year, filters = list()) {
 }
 
 
+#' Turn a timeline label back into a data year ("2024–25" -> "2024-2025")
+#'
+#' @param label Character display label from ATLAS_YEAR_LABELS.
+#' @return Character year as stored in the data (NA if not recognised).
+map_year_from_label <- function(label) {
+  names(ATLAS_YEAR_LABELS)[match(label, ATLAS_YEAR_LABELS)]
+}
+
+
 #' JavaScript for the cluster icons (see www/leaflet_clusters.js)
 #'
 #' Passes our colour classes to atlasClusterIcon() so the JS uses the same
@@ -238,6 +247,31 @@ map_key_ui <- function(measure_label) {
   )
 }
 
+#' School-year timeline card (bottom centre)
+#'
+#' The slider shows display labels ("2024–25"); the server converts them back
+#' to data years with map_year_from_label().
+map_timeline_ui <- function(id) {
+  div(
+    class = "atlas-map-timeline",
+    div(
+      class = "atlas-map-timeline-text",
+      div(class = "atlas-map-timeline-title", "School year"),
+      div(class = "atlas-map-timeline-hint", "Drag to explore")
+    ),
+    sliderTextInput(
+      inputId = id,
+      label = NULL,
+      choices = unname(ATLAS_YEAR_LABELS),
+      selected = ATLAS_YEAR_LABELS[[ATLAS_DEFAULT_YEAR]],
+      grid = TRUE,
+      hide_min_max = TRUE,
+      force_edges = TRUE,
+      width = "100%"
+    )
+  )
+}
+
 mod_map_ui <- function(id) {
   ns <- NS(id)  # adds the module id ("map") to every input/output id
 
@@ -245,7 +279,8 @@ mod_map_ui <- function(id) {
   div(
     class = "atlas-view atlas-map-shell",
     leafletOutput(ns("map"), width = "100%", height = "100%"),
-    map_key_ui(MAP_MEASURES[["pct_low_income"]])
+    map_key_ui(MAP_MEASURES[["pct_low_income"]]),
+    map_timeline_ui(ns("year"))
   )
 }
 
@@ -298,6 +333,23 @@ mod_map_server <- function(id, app_state, atlas_data) {
           MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
           MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
         )
+    })
+
+    # The timeline and app_state$year follow each other. Each side only
+    # updates the other when the value actually differs, so they can't loop.
+    observeEvent(input$year, {
+      year <- map_year_from_label(input$year)
+      if (!identical(year, app_state$year)) {
+        app_state$year <- year
+      }
+    }, ignoreInit = TRUE)
+
+    # Another view can change the year too; move the slider to match.
+    observeEvent(app_state$year, {
+      label <- fmt_year_short(app_state$year)
+      if (!identical(label, input$year)) {
+        updateSliderTextInput(session, "year", selected = label)
+      }
     })
 
     year_points <- reactive({
