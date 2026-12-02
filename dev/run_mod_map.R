@@ -1,5 +1,6 @@
 # Standalone runner for Tanmay's Figure 1 module (R/mod_map.R)
-# Run from Project/app_code/: runApp("dev/run_mod_map.R")
+# Run from the repo root (the folder with app.R): shiny::runApp("dev/run_mod_map.R")
+# Loads the same data, shared state and stylesheets as app.R, but shows only the map view.
 
 suppressPackageStartupMessages({
   library(shiny)
