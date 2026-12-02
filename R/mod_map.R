@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 2 of 15 (data helpers). The map itself arrives in later steps.
+# STATUS: Step 3 of 15 (province base map).
 # ==============================================================================
 
 
@@ -53,6 +53,9 @@ MAP_MEASURES <- c(
   pct_low_income    = "Low-income share",
   pct_no_credential = "Parents: no credential"
 )
+
+# Ontario's bounding box (lng/lat), used for the province view.
+MAP_ONTARIO_BOUNDS <- list(lng1 = -95.16, lat1 = 41.68, lng2 = -74.34, lat2 = 56.86)
 
 
 #' Put each share (0-1) into one of the five colour classes
@@ -195,24 +198,10 @@ map_points <- function(atlas_data, year, filters = list()) {
 mod_map_ui <- function(id) {
   ns <- NS(id)  # adds the module id ("map") to every input/output id
 
-  # Outer wrapper: base.css styles `.atlas-view`; map.css will style
-  # `.atlas-map-shell` (all of our CSS is scoped under this class).
+  # All map.css rules are scoped under .atlas-map-shell.
   div(
     class = "atlas-view atlas-map-shell",
-
-    # Temporary placeholder card (replaced by the Leaflet map in Step 3)
-    div(
-      class = "atlas-card",
-      div(class = "atlas-kicker", "Figure 1 / Six Missing Values"),
-      h1(class = "atlas-title", "Ontario School Atlas"),
-      p(
-        class = "atlas-subtitle",
-        "Map placeholder: the province and neighbourhood map will appear here."
-      ),
-
-      # Small live text that proves the module receives atlas_data and app_state
-      uiOutput(ns("placeholder_status"))
-    )
+    leafletOutput(ns("map"), width = "100%", height = "100%")
   )
 }
 
@@ -223,22 +212,48 @@ mod_map_ui <- function(id) {
 mod_map_server <- function(id, app_state, atlas_data) {
   moduleServer(id, function(input, output, session) {
 
-    # Placeholder output: how many schools can be mapped in the shared year.
-    # Re-runs automatically whenever app_state$year changes.
-    output$placeholder_status <- renderUI({
-      year <- app_state$year
-
-      n_mappable <- atlas_data$schools |>
-        filter(.data$year == .env$year, .data$has_coords) |>
-        nrow()
-
-      p(
-        class = "atlas-footnote mt-3 mb-0",
-        paste0(
-          comma(n_mappable), " schools with coordinates in ",
-          fmt_year_short(year), "."
+    # The base map is drawn once. Later steps change it through leafletProxy()
+    # so the user's zoom and position are kept.
+    output$map <- renderLeaflet({
+      # zoomSnap = 0.25 lets fitBounds() fill the window with Ontario instead
+      # of rounding down to a whole zoom level.
+      map <- leaflet(options = leafletOptions(minZoom = 4, zoomSnap = 0.25)) |>
+        # Panes stack the layers: base tiles, then the Ontario shape, then the
+        # place-name labels on top so the shape doesn't hide them.
+        addMapPane("ontario_outline", zIndex = 300) |>
+        addMapPane("place_labels", zIndex = 350) |>
+        # Esri's light grey canvas works without an API key (CARTO's tiles
+        # now need one). Its labels come as a separate layer.
+        addProviderTiles(providers$Esri.WorldGrayCanvas) |>
+        addTiles(
+          urlTemplate = paste0(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/",
+            "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+          ),
+          attribution = "",
+          options = tileOptions(pane = "place_labels", maxNativeZoom = 16)
         )
-      )
+
+      # TODO: Daniel to add data/ontario_outline.rds (simplified Natural Earth
+      # boundary as a data frame with `lng`/`lat` columns, NA rows between
+      # rings) and expose it as atlas_data$ontario_outline. Until then the map
+      # is drawn without the cream province shape.
+      outline <- atlas_data$ontario_outline
+      if (!is.null(outline)) {
+        map <- map |>
+          addPolygons(
+            lng = outline$lng, lat = outline$lat,
+            fillColor = ATLAS_PALETTE$map_ontario, fillOpacity = 0.85,
+            color = "#9AA39E", weight = 1,
+            options = pathOptions(pane = "ontario_outline", interactive = FALSE)
+          )
+      }
+
+      map |>
+        fitBounds(
+          MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
+          MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
+        )
     })
   })
 }

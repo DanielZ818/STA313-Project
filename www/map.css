@@ -3,9 +3,22 @@
  * Keep all rules scoped under .atlas-map-shell to avoid affecting other views.
  * ========================================================================== */
 
+/* The map fills the window below the app's top bar. The dev runner has no
+ * top bar, so the offset is only set when one is on the page. */
 .atlas-map-shell {
+  --atlas-map-top-offset: 0px;
   position: relative;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  height: calc(100vh - var(--atlas-map-top-offset));
 }
 
-/* Add styles for floating left filter/legend panel, top-right info box,
- * selected school detail card, and bottom school-year timeline bar here. */
+body:has(.atlas-topbar) .atlas-map-shell {
+  --atlas-map-top-offset: 48px;
+}
+
+.atlas-map-shell .leaflet-container {
+  background: #E9ECE6;
+  font-family: inherit;
+}
