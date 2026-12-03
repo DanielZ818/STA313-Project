@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 7 of 15 (school-year timeline).
+# STATUS: Step 8 of 15 (colour-by toggle).
 # ==============================================================================
 
 
@@ -52,6 +52,13 @@ MAP_CLASS_FILLS <- setNames(
 MAP_MEASURES <- c(
   pct_low_income    = "Low-income share",
   pct_no_credential = "Parents: no credential"
+)
+
+# Matching column prefix in map_points(): "low_income" gives low_income
+# (the 0-1 value) and low_income_fill (its colour).
+MAP_MEASURE_COLUMNS <- c(
+  pct_low_income    = "low_income",
+  pct_no_credential = "no_credential"
 )
 
 # Ontario's bounding box (lng/lat), used for the province view.
@@ -224,9 +231,29 @@ map_cluster_icon_js <- function() {
 # UI
 # ------------------------------------------------------------------------------
 
+#' "Explore schools" card (left panel)
+#'
+#' @param ns The module's namespace function.
+map_explore_ui <- function(ns) {
+  div(
+    class = "atlas-map-explore",
+    h2(class = "atlas-map-explore-title", "Explore schools"),
+    radioGroupButtons(
+      inputId = ns("colour_by"),
+      label = "Colour schools by",
+      # Button text = names, values = the colour_by codes in app_state
+      choices = setNames(names(MAP_MEASURES), MAP_MEASURES),
+      selected = "pct_low_income",
+      direction = "vertical",
+      justified = TRUE
+    )
+  )
+}
+
 #' Map key card: one swatch per colour class
 #'
-#' @param measure_label Name of the measure the dots are coloured by.
+#' @param measure_label Name of the measure the dots are coloured by (text or
+#'   an output that shows it).
 map_key_ui <- function(measure_label) {
   items <- lapply(names(MAP_CLASS_FILLS), function(class) {
     tags$li(
@@ -279,7 +306,8 @@ mod_map_ui <- function(id) {
   div(
     class = "atlas-view atlas-map-shell",
     leafletOutput(ns("map"), width = "100%", height = "100%"),
-    map_key_ui(MAP_MEASURES[["pct_low_income"]]),
+    map_explore_ui(ns),
+    map_key_ui(textOutput(ns("key_measure"), inline = TRUE)),
     map_timeline_ui(ns("year"))
   )
 }
@@ -332,6 +360,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
         fitBounds(
           MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
           MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
+        ) |>
+        # The left side is taken by our cards, so move the +/- buttons.
+        htmlwidgets::onRender(
+          "function (el, x) { this.zoomControl.setPosition('bottomright'); }"
         )
     })
 
@@ -352,22 +384,50 @@ mod_map_server <- function(id, app_state, atlas_data) {
       }
     })
 
+    # Colour-by toggle <-> app_state$map_filters$colour_by, same pattern as the
+    # year. Writing back keeps the choice when the user returns to the map.
+    observeEvent(input$colour_by, {
+      filters <- app_state$map_filters
+      if (!identical(input$colour_by, filters$colour_by)) {
+        filters$colour_by <- input$colour_by
+        app_state$map_filters <- filters
+      }
+    }, ignoreInit = TRUE)
+
+    observeEvent(app_state$map_filters$colour_by, {
+      colour_by <- app_state$map_filters$colour_by
+      if (!identical(colour_by, input$colour_by)) {
+        updateRadioGroupButtons(session, "colour_by", selected = colour_by)
+      }
+    })
+
+    output$key_measure <- renderText({
+      MAP_MEASURES[[app_state$map_filters$colour_by]]
+    })
+
     year_points <- reactive({
       map_points(atlas_data, app_state$year)
     })
 
     # Redraw only the school layer, so the view stays where the user left it.
     observe({
-      leafletProxy("map", data = year_points()) |>
+      pts <- year_points()
+
+      # Copy the selected measure into generic `value` / `fill` columns.
+      column <- MAP_MEASURE_COLUMNS[[app_state$map_filters$colour_by]]
+      pts$value <- pts[[column]]
+      pts$fill  <- pts[[paste0(column, "_fill")]]
+
+      leafletProxy("map", data = pts) |>
         clearGroup("schools") |>
         addCircleMarkers(
           lng = ~longitude, lat = ~latitude,
           group = "schools",
           radius = 4,
-          fillColor = ~low_income_fill, fillOpacity = 1,
+          fillColor = ~fill, fillOpacity = 1,
           color = "#FFFFFF", weight = 1, opacity = 1,
           # Each marker carries its value so the cluster icon can take the median.
-          options = pathOptions(shareValue = ~low_income),
+          options = pathOptions(shareValue = ~value),
           clusterOptions = markerClusterOptions(
             iconCreateFunction = map_cluster_icon_js(),
             disableClusteringAtZoom = MAP_DOTS_ZOOM,

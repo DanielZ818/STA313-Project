@@ -23,6 +23,59 @@ body:has(.atlas-topbar) .atlas-map-shell {
   font-family: inherit;
 }
 
+/* Explore schools card (top left) */
+.atlas-map-shell .atlas-map-explore {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 1000;
+  width: 250px;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  box-shadow: var(--atlas-shadow);
+  padding: 0.85rem 1rem;
+}
+
+.atlas-map-shell .atlas-map-explore-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin: 0 0 0.6rem;
+}
+
+.atlas-map-shell .atlas-map-explore .form-group {
+  margin-bottom: 0;
+}
+
+.atlas-map-shell .atlas-map-explore .control-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--atlas-ink);
+  margin-bottom: 0.35rem;
+}
+
+/* Colour-by toggle: selected option filled dark teal, the other light */
+.atlas-map-shell .atlas-map-explore .btn-group-vertical {
+  gap: 0.4rem;
+}
+
+.atlas-map-shell .atlas-map-explore .btn-group-vertical .btn {
+  border-radius: 8px !important;
+  background-color: var(--atlas-surface-pill);
+  border: 1px solid var(--atlas-border);
+  color: var(--atlas-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Bootstrap 5 marks the chosen option with a checked radio just before its label */
+.atlas-map-shell .atlas-map-explore .btn-group-vertical .btn-check:checked + .btn {
+  background-color: var(--atlas-school-a);
+  border-color: var(--atlas-school-a);
+  color: #FFFFFF;
+}
+
 /* Map key (bottom left) */
 .atlas-map-shell .atlas-map-key {
   position: absolute;

@@ -59,7 +59,10 @@ server <- function(input, output, session) {
   observeEvent(input$dev_year, {
     app_state$year <- input$dev_year
   }, ignoreInit = TRUE)
-  output$dev_year_now <- renderText(paste("app_state$year =", app_state$year))
+  output$dev_year_now <- renderText(paste(
+    "app_state$year =", app_state$year,
+    "| colour_by =", app_state$map_filters$colour_by
+  ))
 
   observeEvent(app_state$active_view, {
     if (!identical(app_state$active_view, "map")) {
