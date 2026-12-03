@@ -257,3 +257,103 @@ body:has(.atlas-topbar) .atlas-map-shell {
   font-weight: 700;
   padding: 0.35rem 1rem;
 }
+
+/* Detail card (top right, replaces the province card when a school is selected) */
+.atlas-map-shell .atlas-map-detail {
+  width: 300px;
+}
+
+.atlas-map-shell .atlas-map-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.atlas-map-shell .atlas-map-detail-close {
+  background: transparent;
+  border: none;
+  color: var(--atlas-ink-muted);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 0.2rem;
+  margin: -0.2rem -0.3rem 0 0;
+}
+
+.atlas-map-shell .atlas-map-detail-close:hover,
+.atlas-map-shell .atlas-map-detail-close:focus-visible {
+  color: var(--atlas-ink-strong);
+}
+
+.atlas-map-shell .atlas-map-detail-name {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin: 0 0 0.2rem;
+}
+
+.atlas-map-shell .atlas-map-detail-meta {
+  font-size: 0.85rem;
+  color: var(--atlas-ink-muted);
+  margin-bottom: 0.6rem;
+}
+
+.atlas-map-shell .atlas-map-detail-enrolment {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  background: var(--atlas-surface-tint);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.atlas-map-shell .atlas-map-detail-enrolment-count {
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+}
+
+.atlas-map-shell .atlas-map-detail-enrolment-year {
+  color: var(--atlas-ink-muted);
+}
+
+.atlas-map-shell .atlas-map-detail-table {
+  width: 100%;
+  font-size: 0.85rem;
+  border-collapse: collapse;
+}
+
+.atlas-map-shell .atlas-map-detail-table th,
+.atlas-map-shell .atlas-map-detail-table td {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--atlas-hairline);
+  text-align: right;
+}
+
+/* First column (the measure names) is left-aligned */
+.atlas-map-shell .atlas-map-detail-table th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.atlas-map-shell .atlas-map-detail-table thead th {
+  font-size: 0.75rem;
+  color: var(--atlas-ink-muted);
+  font-weight: 700;
+}
+
+/* Permanent label next to the selected school's ring */
+.atlas-map-shell .atlas-map-selected-label {
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+}
+
+/* Footnote (bottom left, under the map key) */
+.atlas-map-shell .atlas-map-footnote {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.3rem;
+  z-index: 1000;
+  font-size: 0.72rem;
+  color: var(--atlas-ink-muted);
+}

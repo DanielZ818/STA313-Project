@@ -312,6 +312,33 @@ map_nearest_city <- function(pts, lng, lat) {
 }
 
 
+#' The small School vs Board table in the detail card
+#'
+#' Board = median across schools in the same board, same school level and
+#' same year (NAs ignored), from Daniel's precomputed board medians.
+#'
+#' @param school One row of map_points() (the selected school).
+#' @param board_medians Output of map_board_medians().
+#' @param year Character school year, e.g. "2024-2025".
+#' @return Data frame with columns background, school, board (display text;
+#'   missing values shown as an en dash).
+map_detail_table <- function(school, board_medians, year) {
+  # Daniel's lookup helper; 0 rows if the board has no median that year.
+  board <- get_board_median(board_medians, school$board_number, school$school_level, year)
+  board_values <- if (nrow(board) == 1) {
+    c(board$board_median_low_income, board$board_median_no_credential)
+  } else {
+    c(NA_real_, NA_real_)
+  }
+
+  data.frame(
+    background = unname(MAP_MEASURES),   # "Low-income share", "Parents: no credential"
+    school = fmt_pct(c(school$low_income, school$no_credential), na_label = "–"),
+    board  = fmt_pct(board_values, na_label = "–")   # – = "–"
+  )
+}
+
+
 #' Turn a timeline label back into a data year ("2024–25" -> "2024-2025")
 #'
 #' @param label Character display label from ATLAS_YEAR_LABELS.
@@ -399,15 +426,64 @@ map_key_ui <- function(measure_label, note) {
   )
 }
 
-#' Info card (top right): view label and how many schools are on the map
+#' Info card (top right) when no school is selected
 #'
-#' @param ns The module's namespace function.
-map_info_ui <- function(ns) {
+#' @param n Number of schools on the map (selected year, after filters).
+map_province_card <- function(n) {
   div(
     class = "atlas-map-info",
     div(class = "atlas-map-info-label", "Province view"),
-    div(class = "atlas-map-info-count", textOutput(ns("school_count"), inline = TRUE)),
+    div(class = "atlas-map-info-count", map_count_text(n)),
     div(class = "atlas-map-info-hint", "Zoom in to see individual schools.")
+  )
+}
+
+#' Detail card (top right) for the selected school
+#'
+#' @param ns The module's namespace function (for the close button's id).
+#' @param school One row of map_points().
+#' @param table Output of map_detail_table().
+#' @param year Character school year, e.g. "2024-2025".
+map_detail_card <- function(ns, school, table, year) {
+  # One <tr> per background measure
+  rows <- lapply(seq_len(nrow(table)), function(i) {
+    tags$tr(
+      tags$th(scope = "row", table$background[i]),
+      tags$td(table$school[i]),
+      tags$td(table$board[i])
+    )
+  })
+
+  div(
+    class = "atlas-map-info atlas-map-detail",
+    div(
+      class = "atlas-map-detail-header",
+      div(class = "atlas-map-info-label", "Selected school"),
+      actionButton(
+        ns("clear_selection"), "×",   # × = "×"
+        class = "atlas-map-detail-close",
+        `aria-label` = "Clear selected school"   # read out by screen readers
+      )
+    ),
+    h2(class = "atlas-map-detail-name", school$name),
+    div(
+      class = "atlas-map-detail-meta",
+      paste(school$board_name, school$school_type, school$school_level, sep = " · ")
+    ),
+    div(
+      class = "atlas-map-detail-enrolment",
+      div(class = "atlas-map-detail-enrolment-count", school$enrolment_text),
+      div(class = "atlas-map-detail-enrolment-year", fmt_year_short(year))
+    ),
+    tags$table(
+      class = "atlas-map-detail-table",
+      tags$thead(tags$tr(
+        tags$th(scope = "col", "Background"),
+        tags$th(scope = "col", "School"),
+        tags$th(scope = "col", HTML("Board<sup>1</sup>"))
+      )),
+      tags$tbody(rows)
+    )
   )
 }
 
@@ -444,12 +520,16 @@ mod_map_ui <- function(id) {
     class = "atlas-view atlas-map-shell",
     leafletOutput(ns("map"), width = "100%", height = "100%"),
     map_explore_ui(ns),
-    map_info_ui(ns),
+    # Top-right card: province view, or the detail card when a school is
+    # selected. The server picks which one.
+    uiOutput(ns("info_card")),
     map_key_ui(
       measure_label = textOutput(ns("key_measure"), inline = TRUE),
       note = uiOutput(ns("key_note"))
     ),
     map_timeline_ui(ns("year")),
+    # Footnote for "Board¹" in the detail card (bottom left of the map)
+    div(class = "atlas-map-footnote", textOutput(ns("footnote"), inline = TRUE)),
     # These two change with the zoom, so the server builds them:
     uiOutput(ns("breadcrumb")),   # place name, top centre (zoomed in only)
     uiOutput(ns("zoom_button"))   # "+ Zoom to Explore Schools" / "− Back to Ontario"
@@ -473,6 +553,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
         # place-name labels on top so the shape doesn't hide them.
         addMapPane("ontario_outline", zIndex = 300) |>
         addMapPane("place_labels", zIndex = 350) |>
+        # The selected school's ring sits above the school dots (Leaflet
+        # draws those at 400) but below cluster bubbles (600), so when zoomed
+        # out it doesn't float over a cluster.
+        addMapPane("selected_school", zIndex = 450) |>
         # Esri's light grey canvas works without an API key (CARTO's tiles
         # now need one). Its labels come as a separate layer.
         addProviderTiles(providers$Esri.WorldGrayCanvas) |>
@@ -587,13 +671,18 @@ mod_map_server <- function(id, app_state, atlas_data) {
       map_points(atlas_data, app_state$year, app_state$map_filters)
     })
 
-    output$school_count <- renderText({
-      map_count_text(nrow(year_points()))
-    })
+    # Board medians are computed once when the module starts, not on redraws.
+    board_medians <- map_board_medians(atlas_data)
 
-    # The selected school's 6-character id (NULL = none selected). Search sets
-    # it now; Step 12 will draw its ring and detail card from it.
+    # The selected school's 6-character id (NULL = none selected). Set by the
+    # search box and by clicking a dot; cleared by the × button or filters.
     selected_id <- reactiveVal(NULL)
+
+    # The selected school's row from map_points() (0 rows if none).
+    selected_school <- reactive({
+      pts <- year_points()
+      pts[pts$id %in% selected_id(), ]
+    })
 
     # Search choices = the schools currently on the map (selected year, after
     # filters). Refilled whenever the year or filters change. If the selected
@@ -634,6 +723,68 @@ mod_map_server <- function(id, app_state, atlas_data) {
       leafletProxy("map") |>
         flyTo(lng = school$longitude, lat = school$latitude, zoom = MAP_SEARCH_ZOOM)
     }, ignoreInit = TRUE)
+
+    # --- Selection: click a dot, ring + label, detail card, × to clear -------
+
+    # Clicking a dot selects it. Dots carry layerId = school id, so the click
+    # tells us which school. The map doesn't move.
+    observeEvent(input$map_marker_click, {
+      id <- input$map_marker_click$id
+      if (is.null(id)) return()
+      selected_id(id)
+      # Show the school in the search box too. Setting last_search first makes
+      # the search observer treat the box's echo as old news, so it won't fly.
+      last_search <<- id
+      updateSelectizeInput(session, "search", selected = id)
+    })
+
+    # × button: clear the selection and empty the search box.
+    observeEvent(input$clear_selection, {
+      selected_id(NULL)
+      last_search <<- ""
+      updateSelectizeInput(session, "search", selected = character(0))
+    })
+
+    # Ring + short-name label in their own layer group, redrawn when the
+    # selection or the year/filters change (the dots layer is left alone).
+    observe({
+      school <- selected_school()
+      proxy <- leafletProxy("map") |> clearGroup("selected")
+      if (nrow(school) == 0) return()
+
+      proxy |>
+        addCircleMarkers(
+          lng = school$longitude, lat = school$latitude,
+          group = "selected",
+          radius = 9,
+          fill = FALSE,                        # ring only, no fill
+          color = ATLAS_PALETTE$school_a, weight = 3, opacity = 1,
+          # interactive = FALSE lets clicks pass through to the dot below.
+          options = pathOptions(pane = "selected_school", interactive = FALSE),
+          label = school$short_name,
+          labelOptions = labelOptions(
+            permanent = TRUE, direction = "right", offset = c(10, 0),
+            className = "atlas-map-selected-label"
+          )
+        )
+    })
+
+    # Top-right card: detail card when a school is selected, else province view.
+    output$info_card <- renderUI({
+      school <- selected_school()
+      if (nrow(school) == 0) {
+        return(map_province_card(nrow(year_points())))
+      }
+      table <- map_detail_table(school, board_medians, app_state$year)
+      map_detail_card(session$ns, school, table, app_state$year)
+    })
+
+    output$footnote <- renderText({
+      paste0(
+        "¹ Board median: same level and year. • Ontario school records, ",
+        fmt_year_short(app_state$year), "."
+      )
+    })
 
     # --- Zoom-aware parts: key text, zoom buttons, place breadcrumb ----------
 
@@ -698,7 +849,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       bounds <- input$map_bounds   # list(north, east, south, west)
 
       city <- NA_character_
-      selected <- pts[pts$id %in% selected_id(), ]
+      selected <- selected_school()
       if (nrow(selected) == 1 && !is.null(bounds)) {
         on_screen <- selected$latitude  >= bounds$south && selected$latitude  <= bounds$north &&
                      selected$longitude >= bounds$west  && selected$longitude <= bounds$east
@@ -730,6 +881,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
         addCircleMarkers(
           lng = ~longitude, lat = ~latitude,
           group = "schools",
+          layerId = ~id,   # a click reports this id (input$map_marker_click$id)
           radius = 4,
           fillColor = ~fill, fillOpacity = 1,
           color = "#FFFFFF", weight = 1, opacity = 1,
