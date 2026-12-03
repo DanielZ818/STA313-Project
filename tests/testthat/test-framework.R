@@ -29,6 +29,14 @@ test_that("derived .rds tables load with expected counts and leading zeroes", {
 
   expect_true(all(atlas_data$elementary$school_level == "Elementary"))
   expect_equal(nrow(atlas_data$elementary), 31918L)
+
+  expect_s3_class(atlas_data$ontario_outline, "data.frame")
+  expect_equal(names(atlas_data$ontario_outline), c("lng", "lat"))
+  expect_gt(nrow(atlas_data$ontario_outline), 100L)
+  expect_true(all(range(atlas_data$ontario_outline$lng, na.rm = TRUE) >= c(-96, -96)))
+  expect_true(all(range(atlas_data$ontario_outline$lng, na.rm = TRUE) <= c(-74, -74)))
+  expect_true(all(range(atlas_data$ontario_outline$lat, na.rm = TRUE) >= c(41, 41)))
+  expect_true(all(range(atlas_data$ontario_outline$lat, na.rm = TRUE) <= c(57, 57)))
 })
 
 test_that("board_medians returns valid medians for Toronto DSB Elementary", {
