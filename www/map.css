@@ -357,3 +357,24 @@ body:has(.atlas-topbar) .atlas-map-shell {
   font-size: 0.72rem;
   color: var(--atlas-ink-muted);
 }
+
+/* "Compare with another school →" (full width, dark teal) */
+.atlas-map-shell .atlas-map-compare-btn {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  background: var(--atlas-school-a);
+  border: 1px solid var(--atlas-school-a);
+  border-radius: 8px;
+  color: #FFFFFF;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.5rem 0.75rem;
+}
+
+.atlas-map-shell .atlas-map-compare-btn:hover,
+.atlas-map-shell .atlas-map-compare-btn:focus-visible {
+  background: var(--atlas-ink-strong);
+  border-color: var(--atlas-ink-strong);
+  color: #FFFFFF;
+}

@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 11 of 15 (zoom buttons, zoom-aware key and place breadcrumb).
+# STATUS: Step 13 of 15 (hand-off of the selected school to the comparison view).
 # ==============================================================================
 
 
@@ -483,6 +483,11 @@ map_detail_card <- function(ns, school, table, year) {
         tags$th(scope = "col", HTML("Board<sup>1</sup>"))
       )),
       tags$tbody(rows)
+    ),
+    # Hands the school to Figure 2A (see input$compare in the server)
+    actionButton(
+      ns("compare"), "Compare with another school →",   # → = "→"
+      class = "atlas-map-compare-btn"
     )
   )
 }
@@ -767,6 +772,20 @@ mod_map_server <- function(id, app_state, atlas_data) {
             className = "atlas-map-selected-label"
           )
         )
+    })
+
+    # "Compare with another school →": hand the selected school to Figure 2A.
+    # Daniel's open_compare_for_school() (R/02_state.R) sets
+    # app_state$school_a_id to the 6-character id, picks the best-matched
+    # school as B when the matcher is loaded, and calls navigate_to("compare").
+    #
+    # Coming back to the map needs no extra code: app.R only hides this view,
+    # so the dropdowns and colour toggle keep their values, and the two-way
+    # syncs above keep them equal to app_state$map_filters.
+    observeEvent(input$compare, {
+      school <- selected_school()
+      if (nrow(school) != 1) return()
+      open_compare_for_school(app_state, atlas_data, school$id)
     })
 
     # Top-right card: detail card when a school is selected, else province view.
