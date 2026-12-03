@@ -55,6 +55,10 @@ body:has(.atlas-topbar) .atlas-map-shell {
   margin-bottom: 0.35rem;
 }
 
+.atlas-map-shell .atlas-map-explore .form-group + .form-group {
+  margin-top: 0.6rem;
+}
+
 /* Colour-by toggle: selected option filled dark teal, the other light */
 .atlas-map-shell .atlas-map-explore .btn-group-vertical {
   gap: 0.4rem;
@@ -74,6 +78,35 @@ body:has(.atlas-topbar) .atlas-map-shell {
   background-color: var(--atlas-school-a);
   border-color: var(--atlas-school-a);
   color: #FFFFFF;
+}
+
+/* Info card (top right) */
+.atlas-map-shell .atlas-map-info {
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+  z-index: 1000;
+  width: 280px;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  box-shadow: var(--atlas-shadow);
+  padding: 0.85rem 1rem;
+}
+
+.atlas-map-shell .atlas-map-info-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--atlas-school-a);
+  margin-bottom: 0.4rem;
+}
+
+.atlas-map-shell .atlas-map-info-count,
+.atlas-map-shell .atlas-map-info-hint {
+  font-size: 0.9rem;
+  color: var(--atlas-ink);
 }
 
 /* Map key (bottom left) */

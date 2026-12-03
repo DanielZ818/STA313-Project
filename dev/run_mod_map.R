@@ -41,7 +41,7 @@ ui <- page_fillable(
   # map's timeline follows it.
   div(
     style = paste(
-      "position: fixed; top: 10px; right: 10px; z-index: 2000; background: #fff;",
+      "position: fixed; bottom: 90px; right: 10px; z-index: 2000; background: #fff;",
       "padding: 6px 10px; border: 1px dashed #999; border-radius: 6px; font-size: 12px;"
     ),
     selectInput(
@@ -61,7 +61,10 @@ server <- function(input, output, session) {
   }, ignoreInit = TRUE)
   output$dev_year_now <- renderText(paste(
     "app_state$year =", app_state$year,
-    "| colour_by =", app_state$map_filters$colour_by
+    "| colour_by =", app_state$map_filters$colour_by,
+    "| board =", app_state$map_filters$board,
+    "| type =", app_state$map_filters$school_type,
+    "| level =", app_state$map_filters$school_level
   ))
 
   observeEvent(app_state$active_view, {

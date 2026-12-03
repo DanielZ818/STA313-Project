@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 8 of 15 (colour-by toggle).
+# STATUS: Step 9 of 15 (board, type and level filters with school count).
 # ==============================================================================
 
 
@@ -202,6 +202,41 @@ map_points <- function(atlas_data, year, filters = list()) {
 }
 
 
+#' Choices for the board / type / level dropdowns
+#'
+#' Built from every year so the lists don't change with the timeline. A few
+#' boards were renamed over the years; each board is listed under its most
+#' recent name.
+#'
+#' @param atlas_data The list from load_atlas_data().
+#' @return List with `board`, `school_type`, `school_level`: named character
+#'   vectors (names = shown text, values = what map_points() filters on),
+#'   each starting with an "All ..." option whose value is "ALL".
+map_filter_choices <- function(atlas_data) {
+  boards <- atlas_data$schools |>
+    arrange(desc(.data$year)) |>
+    distinct(.data$board_number, .keep_all = TRUE) |>
+    arrange(.data$board_name)
+
+  types  <- sort(unique(atlas_data$schools$school_type))
+  levels <- sort(unique(atlas_data$schools$school_level))
+
+  list(
+    board        = c("All boards" = "ALL", setNames(boards$board_number, boards$board_name)),
+    school_type  = c("All types" = "ALL", setNames(types, types)),
+    school_level = c("All levels" = "ALL", setNames(levels, levels))
+  )
+}
+
+
+#' Info card text for the number of schools on the map
+#'
+#' @param n Number of mappable schools after filters.
+map_count_text <- function(n) {
+  paste(comma(n), if (n == 1) "school" else "schools", "with coordinates")
+}
+
+
 #' Turn a timeline label back into a data year ("2024–25" -> "2024-2025")
 #'
 #' @param label Character display label from ATLAS_YEAR_LABELS.
@@ -233,11 +268,17 @@ map_cluster_icon_js <- function() {
 
 #' "Explore schools" card (left panel)
 #'
+#' The dropdowns start with only their "All ..." option; the server fills in
+#' the rest from the data (the UI function has no access to atlas_data).
+#'
 #' @param ns The module's namespace function.
 map_explore_ui <- function(ns) {
   div(
     class = "atlas-map-explore",
     h2(class = "atlas-map-explore-title", "Explore schools"),
+    selectInput(ns("board"), "School board", choices = c("All boards" = "ALL")),
+    selectInput(ns("school_type"), "School type", choices = c("All types" = "ALL")),
+    selectInput(ns("school_level"), "School level", choices = c("All levels" = "ALL")),
     radioGroupButtons(
       inputId = ns("colour_by"),
       label = "Colour schools by",
@@ -274,6 +315,18 @@ map_key_ui <- function(measure_label) {
   )
 }
 
+#' Info card (top right): view label and how many schools are on the map
+#'
+#' @param ns The module's namespace function.
+map_info_ui <- function(ns) {
+  div(
+    class = "atlas-map-info",
+    div(class = "atlas-map-info-label", "Province view"),
+    div(class = "atlas-map-info-count", textOutput(ns("school_count"), inline = TRUE)),
+    div(class = "atlas-map-info-hint", "Zoom in to see individual schools.")
+  )
+}
+
 #' School-year timeline card (bottom centre)
 #'
 #' The slider shows display labels ("2024–25"); the server converts them back
@@ -307,6 +360,7 @@ mod_map_ui <- function(id) {
     class = "atlas-view atlas-map-shell",
     leafletOutput(ns("map"), width = "100%", height = "100%"),
     map_explore_ui(ns),
+    map_info_ui(ns),
     map_key_ui(textOutput(ns("key_measure"), inline = TRUE)),
     map_timeline_ui(ns("year"))
   )
@@ -405,13 +459,57 @@ mod_map_server <- function(id, app_state, atlas_data) {
       MAP_MEASURES[[app_state$map_filters$colour_by]]
     })
 
+    # Board / type / level dropdowns. Fill in the full choice lists once, with
+    # whatever app_state already holds selected.
+    filter_choices <- map_filter_choices(atlas_data)
+    for (name in names(filter_choices)) {
+      updateSelectInput(
+        session, name,
+        choices = filter_choices[[name]],
+        selected = isolate(app_state$map_filters[[name]])
+      )
+    }
+
+    # Keep one dropdown and its entry in app_state$map_filters in step, both
+    # ways, only writing when the value differs (same pattern as the year).
+    sync_filter <- function(name) {
+      observeEvent(input[[name]], {
+        filters <- app_state$map_filters
+        if (!identical(input[[name]], filters[[name]])) {
+          filters[[name]] <- input[[name]]
+          app_state$map_filters <- filters
+        }
+      }, ignoreInit = TRUE)
+
+      observeEvent(app_state$map_filters[[name]], {
+        value <- app_state$map_filters[[name]]
+        if (!identical(value, input[[name]])) {
+          updateSelectInput(session, name, selected = value)
+        }
+      })
+    }
+    sync_filter("board")
+    sync_filter("school_type")
+    sync_filter("school_level")
+
+    # map_points() ignores the colour_by entry of map_filters.
     year_points <- reactive({
-      map_points(atlas_data, app_state$year)
+      map_points(atlas_data, app_state$year, app_state$map_filters)
+    })
+
+    output$school_count <- renderText({
+      map_count_text(nrow(year_points()))
     })
 
     # Redraw only the school layer, so the view stays where the user left it.
     observe({
       pts <- year_points()
+
+      # Some filter combinations match no schools; leave the map empty.
+      if (nrow(pts) == 0) {
+        leafletProxy("map") |> clearGroup("schools")
+        return()
+      }
 
       # Copy the selected measure into generic `value` / `fill` columns.
       column <- MAP_MEASURE_COLUMNS[[app_state$map_filters$colour_by]]
