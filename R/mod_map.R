@@ -5,11 +5,73 @@
 # Standalone test runner: dev/run_mod_map.R
 # ==============================================================================
 #
+# WHAT FIGURE 1 DOES
+# A full-window map of Ontario's schools for one school year. Zoomed out,
+# schools are grouped into numbered clusters coloured by the median of the
+# chosen background measure; zoomed in, each school is one dot. The user can
+# filter, search, change the year, select a school to see its detail card,
+# and hand that school to the comparison view (Figure 2A).
+#
 # HOW THIS MODULE IS USED
 # - app.R shows `mod_map_ui("map")` as the "map" view and calls
 #   `mod_map_server("map", app_state, atlas_data)`.
 # - app.R already loads www/map.css and www/leaflet_clusters.js for us.
 # - This module talks to other views ONLY through `app_state` (R/02_state.R).
+#
+# ARGUMENTS
+# - id:         module id ("map"); every input/output id below gets "map-" in front.
+# - app_state:  the shared reactiveValues from init_app_state().
+# - atlas_data: the data list from load_atlas_data() (read only).
+#
+# APP_STATE: WHAT THIS MODULE READS AND WRITES
+# - year           read + write. The timeline sets it; if another view
+#                  changes it, the timeline moves to match.
+# - map_filters    read + write: board, school_type, school_level, colour_by.
+#                  The dropdowns and colour toggle start from it and write
+#                  every change back, so they are kept when the user returns.
+# - school_a_id    written (via open_compare_for_school()) when the user
+#                  clicks "Compare with another school". 6-character id.
+# - school_b_id    written by open_compare_for_school() (best match), if the
+#                  matcher is loaded.
+# - active_view    changed only through open_compare_for_school() ->
+#                  navigate_to("compare").
+#   Each two-way link only writes when the value actually differs, so the
+#   map and app_state can't update each other in a loop.
+#
+# INPUTS (all inside the module; Shiny adds the "map-" prefix)
+# - search:          school id picked in the "Search school…" box
+# - board, school_type, school_level, colour_by:  the explore-card controls
+# - year:            timeline label, e.g. "2024–25"
+# - map_zoom, map_center, map_bounds, map_marker_click:  sent by Leaflet
+# - clear_selection, compare, zoom_to_explore, back_to_ontario:  buttons
+#
+# OUTPUTS
+# - map:          the Leaflet map (drawn once; later changes via leafletProxy)
+# - info_card:    province card (school count) or the selected school's card
+# - key_measure, key_note:  the map key's measure name and zoom-aware lines
+# - breadcrumb:   city near the map centre (zoomed in only)
+# - zoom_button:  "+ Zoom to Explore Schools" or "− Back to Ontario"
+# - footnote:     "¹ Board median…" line with the year
+#
+# MISSING DATA (shown as missing, never as 0)
+# - Shares that weren't reported: grey dots, "No reported value" in the key,
+#   "–" in the detail table. Clusters with no reported values are grey.
+# - Enrolment suppressed ("SP") or unavailable: "Enrolment not reported".
+# - Schools without coordinates can't be drawn. They are left out of the map
+#   and the count (which says "with coordinates"); the info card adds a line
+#   saying how many matching schools aren't shown. Other figures still get
+#   them, because only this module drops them.
+# - Schools without a city: the search list shows just their board, and the
+#   breadcrumb uses the nearest school that has a city.
+#
+# ACCESSIBILITY
+# - Every control has a label (the search and timeline labels are hidden on
+#   screen but read by screen readers; see www/map.css).
+# - Everything works with the keyboard: Tab through the controls, arrow keys
+#   on the timeline, and the search box selects a school without the mouse.
+#   Clicking dots needs a mouse, so search is the keyboard route.
+# - The info card is an aria-live region, so screen readers announce the
+#   selected school. The × button has an aria-label.
 #
 # DATA WE USE (passed in as `atlas_data`; never read the CSV here)
 # - `atlas_data$schools`: one row per school per year (39,072 rows).
@@ -26,8 +88,8 @@
 #   source("R/00_config.R"); source("R/01_data_loader.R"); source("R/03_utils_format.R")
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
-#
-# STATUS: Step 13 of 15 (hand-off of the selected school to the comparison view).
+#   source("R/mod_map.R")
+#   map_points(atlas_data, "2024-2025")   # the schools drawn for one year
 # ==============================================================================
 
 
@@ -145,33 +207,44 @@ map_board_medians <- function(atlas_data) {
 }
 
 
-#' Schools that can be drawn on the map for one year, after the filters
+#' All schools for one year that match the filters, with or without coordinates
+#'
+#' map_points() keeps only the ones with coordinates; the info card uses the
+#' rest to say how many schools can't be shown, so the count stays honest.
 #'
 #' @param atlas_data The list from load_atlas_data().
 #' @param year Character school year, e.g. "2024-2025".
 #' @param filters List like app_state$map_filters: `board` (a board_number),
 #'   `school_type`, `school_level`. "ALL" (or NULL) means "don't filter".
 #'   Other entries (e.g. `colour_by`) are ignored here.
-#' @return One row per mappable school, with ids, labels, coordinates, both
-#'   measures (0-1), display strings, and a colour class + fill per measure.
-map_points <- function(atlas_data, year, filters = list()) {
+#' @return Rows of atlas_data$schools (all columns).
+map_filter_schools <- function(atlas_data, year, filters = list()) {
   # TRUE when a filter is actually set (not NULL, not "ALL")
   is_set <- function(value) !is.null(value) && !identical(value, "ALL")
 
-  pts <- atlas_data$schools |>
-    filter(.data$year == .env$year, .data$has_coords)  # no coords = can't map
+  schools <- filter(atlas_data$schools, .data$year == .env$year)
 
   if (is_set(filters$board)) {
-    pts <- filter(pts, .data$board_number == .env$filters$board)
+    schools <- filter(schools, .data$board_number == .env$filters$board)
   }
   if (is_set(filters$school_type)) {
-    pts <- filter(pts, .data$school_type == .env$filters$school_type)
+    schools <- filter(schools, .data$school_type == .env$filters$school_type)
   }
   if (is_set(filters$school_level)) {
-    pts <- filter(pts, .data$school_level == .env$filters$school_level)
+    schools <- filter(schools, .data$school_level == .env$filters$school_level)
   }
+  schools
+}
 
-  pts |>
+
+#' Schools that can be drawn on the map for one year, after the filters
+#'
+#' @inheritParams map_filter_schools
+#' @return One row per mappable school, with ids, labels, coordinates, both
+#'   measures (0-1), display strings, and a colour class + fill per measure.
+map_points <- function(atlas_data, year, filters = list()) {
+  map_filter_schools(atlas_data, year, filters) |>
+    filter(.data$has_coords) |>   # no coordinates = can't be drawn
     transmute(
       id           = .data$school_number,   # 6-character id (= school_a_id)
       name         = .data$school_name,
@@ -181,13 +254,15 @@ map_points <- function(atlas_data, year, filters = list()) {
       school_type  = .data$school_type,
       school_level = .data$school_level,
       grade_range  = .data$grade_range,
-      city         = .data$city,
+      city         = .data$city,            # NA for a few schools
       latitude     = .data$latitude,
       longitude    = .data$longitude,
 
-      # Enrolment text for the detail card
+      # Enrolment text for the detail card. Suppressed ("SP") and unavailable
+      # both read "Enrolment not reported". %in% (not ==) so a missing status
+      # also counts as "not reported" instead of giving NA.
       enrolment_text = if_else(
-        .data$enrolment_status == "reported" & !is.na(.data$enrolment),
+        .data$enrolment_status %in% "reported" & !is.na(.data$enrolment),
         paste(fmt_enrolment(.data$enrolment, .data$enrolment_status),
               "students enrolled"),
         "Enrolment not reported"
@@ -245,6 +320,21 @@ map_count_text <- function(n) {
 }
 
 
+#' Info card note about schools that match the filters but have no
+#' coordinates (so they can't be drawn)
+#'
+#' @param n_missing Number of such schools.
+#' @return One sentence, or NULL when every matching school is on the map.
+map_no_coords_text <- function(n_missing) {
+  if (n_missing == 0) return(NULL)
+  if (n_missing == 1) {
+    "1 more school has no coordinates and isn't shown."
+  } else {
+    paste(comma(n_missing), "more schools have no coordinates and aren't shown.")
+  }
+}
+
+
 #' Choices for the "Search school…" box
 #'
 #' Many school names repeat (in 2024-25, 496 names are shared), so the shown
@@ -257,8 +347,17 @@ map_count_text <- function(n) {
 #'   "School name (Board · City · Level)", values = 6-character school ids.
 #'   Sorted by school name.
 map_search_choices <- function(pts) {
+  # No schools match the filters: an empty list. (Without this, paste0()
+  # below would still return one string, " ()", and setNames() would fail.)
+  if (nrow(pts) == 0) return(character(0))
+
   pts <- pts[order(pts$name, pts$board_name, pts$city), ]
-  details <- paste(pts$board_name, pts$city, sep = " · ")  # · = "·"
+  # A few schools have no city; show just the board for those (not "NA").
+  details <- ifelse(
+    is.na(pts$city),
+    pts$board_name,
+    paste(pts$board_name, pts$city, sep = " · ")   # · = "·"
+  )
 
   # Labels that would appear more than once get the school level added.
   label <- paste(pts$name, details)
@@ -298,11 +397,13 @@ map_key_note <- function(zoomed_in) {
 #' City of the school nearest to a point (for the place breadcrumb)
 #'
 #' The data has no neighbourhood names, so the breadcrumb shows the city.
+#' Schools without a city are skipped, so the nearest one that has a city wins.
 #'
 #' @param pts Data frame from map_points().
 #' @param lng,lat The point, e.g. the map centre.
 #' @return One city name, or NA if there are no schools or no point.
 map_nearest_city <- function(pts, lng, lat) {
+  pts <- pts[!is.na(pts$city), ]
   if (nrow(pts) == 0 || is.null(lng) || is.null(lat)) return(NA_character_)
   # Away from the equator a degree of longitude is shorter than a degree of
   # latitude; multiplying by cos(latitude) makes the two comparable.
@@ -380,22 +481,35 @@ map_explore_ui <- function(ns) {
     h2(class = "atlas-map-explore-title", "Explore schools"),
     # Server-side search: the browser only receives the names that match what
     # the user types, not all ~4,900 schools at once. The server fills it in.
-    selectizeInput(
-      ns("search"), "Search school",
-      choices = NULL,
-      options = list(placeholder = "Search school…")  # … = "…"
+    # The wrapper classes below only exist so www/map.css can style the
+    # search box, the dropdowns and the colour toggle differently.
+    div(
+      class = "atlas-map-search",
+      # The label is hidden on screen (the placeholder says it) but kept for
+      # screen readers.
+      selectizeInput(
+        ns("search"), "Search school",
+        choices = NULL,
+        options = list(placeholder = "Search school…")  # … = "…"
+      )
     ),
-    selectInput(ns("board"), "School board", choices = c("All boards" = "ALL")),
-    selectInput(ns("school_type"), "School type", choices = c("All types" = "ALL")),
-    selectInput(ns("school_level"), "School level", choices = c("All levels" = "ALL")),
-    radioGroupButtons(
-      inputId = ns("colour_by"),
-      label = "Colour schools by",
-      # Button text = names, values = the colour_by codes in app_state
-      choices = setNames(names(MAP_MEASURES), MAP_MEASURES),
-      selected = "pct_low_income",
-      direction = "vertical",
-      justified = TRUE
+    div(
+      class = "atlas-map-filters",
+      selectInput(ns("board"), "School board", choices = c("All boards" = "ALL")),
+      selectInput(ns("school_type"), "School type", choices = c("All types" = "ALL")),
+      selectInput(ns("school_level"), "School level", choices = c("All levels" = "ALL"))
+    ),
+    div(
+      class = "atlas-map-colour-by",
+      radioGroupButtons(
+        inputId = ns("colour_by"),
+        label = "Colour schools by",
+        # Button text = names, values = the colour_by codes in app_state
+        choices = setNames(names(MAP_MEASURES), MAP_MEASURES),
+        selected = "pct_low_income",
+        direction = "vertical",
+        justified = TRUE
+      )
     )
   )
 }
@@ -411,7 +525,8 @@ map_key_ui <- function(measure_label, note) {
     tags$li(
       span(
         class = "atlas-map-key-swatch",
-        style = paste0("background-color: ", MAP_CLASS_FILLS[[class]], ";")
+        style = paste0("background-color: ", MAP_CLASS_FILLS[[class]], ";"),
+        `aria-hidden` = "true"   # decoration only; the text says the class
       ),
       class
     )
@@ -429,12 +544,18 @@ map_key_ui <- function(measure_label, note) {
 #' Info card (top right) when no school is selected
 #'
 #' @param n Number of schools on the map (selected year, after filters).
-map_province_card <- function(n) {
+#' @param n_missing Number of matching schools without coordinates.
+map_province_card <- function(n, n_missing = 0) {
   div(
     class = "atlas-map-info",
     div(class = "atlas-map-info-label", "Province view"),
     div(class = "atlas-map-info-count", map_count_text(n)),
-    div(class = "atlas-map-info-hint", "Zoom in to see individual schools.")
+    # Empty (takes no space) when every matching school has coordinates
+    div(class = "atlas-map-info-note", map_no_coords_text(n_missing)),
+    div(
+      class = "atlas-map-info-hint",
+      if (n == 0) "No schools match these filters." else "Zoom in to see individual schools."
+    )
   )
 }
 
@@ -506,7 +627,9 @@ map_timeline_ui <- function(id) {
     ),
     sliderTextInput(
       inputId = id,
-      label = NULL,
+      # Hidden on screen (the card title says it) but read by screen readers.
+      # Keyboard: Tab to the slider, then the arrow keys change the year.
+      label = "School year",
       choices = unname(ATLAS_YEAR_LABELS),
       selected = ATLAS_YEAR_LABELS[[ATLAS_DEFAULT_YEAR]],
       grid = TRUE,
@@ -526,8 +649,9 @@ mod_map_ui <- function(id) {
     leafletOutput(ns("map"), width = "100%", height = "100%"),
     map_explore_ui(ns),
     # Top-right card: province view, or the detail card when a school is
-    # selected. The server picks which one.
-    uiOutput(ns("info_card")),
+    # selected. The server picks which one. aria-live = "polite" makes screen
+    # readers announce the new content when it changes.
+    uiOutput(ns("info_card"), `aria-live` = "polite"),
     map_key_ui(
       measure_label = textOutput(ns("key_measure"), inline = TRUE),
       note = uiOutput(ns("key_note"))
@@ -594,16 +718,23 @@ mod_map_server <- function(id, app_state, atlas_data) {
           MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
           MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
         ) |>
-        # The left side is taken by our cards, so move the +/- buttons.
-        htmlwidgets::onRender(
-          "function (el, x) { this.zoomControl.setPosition('bottomright'); }"
-        )
+        # The left side is taken by our cards, so move the +/- buttons. Also
+        # give the map a name for screen readers.
+        htmlwidgets::onRender(paste(
+          "function (el, x) {",
+          "  this.zoomControl.setPosition('bottomright');",
+          "  el.setAttribute('role', 'region');",
+          "  el.setAttribute('aria-label', 'Map of Ontario schools. Use the search box to select a school with the keyboard.');",
+          "}"
+        ))
     })
 
     # The timeline and app_state$year follow each other. Each side only
     # updates the other when the value actually differs, so they can't loop.
     observeEvent(input$year, {
       year <- map_year_from_label(input$year)
+      # Ignore a label we don't recognise rather than setting the year to NA.
+      if (is.na(year)) return()
       if (!identical(year, app_state$year)) {
         app_state$year <- year
       }
@@ -792,7 +923,9 @@ mod_map_server <- function(id, app_state, atlas_data) {
     output$info_card <- renderUI({
       school <- selected_school()
       if (nrow(school) == 0) {
-        return(map_province_card(nrow(year_points())))
+        # Matching schools that have no coordinates, for the honest-count note
+        matching <- map_filter_schools(atlas_data, app_state$year, app_state$map_filters)
+        return(map_province_card(nrow(year_points()), sum(!matching$has_coords)))
       }
       table <- map_detail_table(school, board_medians, app_state$year)
       map_detail_card(session$ns, school, table, app_state$year)
@@ -841,7 +974,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
         leafletProxy("map") |>
           flyToBounds(
             min(pts$longitude), min(pts$latitude),
-            max(pts$longitude), max(pts$latitude)
+            max(pts$longitude), max(pts$latitude),
+            # Some boards have a single school on the map; without a cap,
+            # fitting that one point would zoom in as far as Leaflet can.
+            options = list(maxZoom = MAP_SEARCH_ZOOM)
           )
       } else {
         leafletProxy("map") |>

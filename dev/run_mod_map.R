@@ -41,7 +41,7 @@ ui <- page_fillable(
   # map's timeline follows it.
   div(
     style = paste(
-      "position: fixed; top: 45%; right: 10px; z-index: 2000; background: #fff;",
+      "position: fixed; top: 45%; right: 10px; z-index: 2000; background: #fff; max-width: 240px;",
       "padding: 6px 10px; border: 1px dashed #999; border-radius: 6px; font-size: 12px;"
     ),
     selectInput(
