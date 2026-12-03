@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 10 of 15 (school search that zooms to the school).
+# STATUS: Step 11 of 15 (zoom buttons, zoom-aware key and place breadcrumb).
 # ==============================================================================
 
 
@@ -66,6 +66,10 @@ MAP_ONTARIO_BOUNDS <- list(lng1 = -95.16, lat1 = 41.68, lng2 = -74.34, lat2 = 56
 
 # Zoom level (about city-district scale) where clusters break into single dots.
 MAP_DOTS_ZOOM <- 12
+
+# Where "+ Zoom to Explore Schools" goes when no board is chosen: central
+# Toronto, at the zoom where single dots appear.
+MAP_TORONTO_VIEW <- list(lng = -79.40, lat = 43.70, zoom = MAP_DOTS_ZOOM)
 
 # Zoom level the map flies to when a school is chosen in the search box
 # (neighbourhood scale: past MAP_DOTS_ZOOM, so the school shows as its own dot).
@@ -265,6 +269,49 @@ map_search_choices <- function(pts) {
 }
 
 
+#' Is the map zoomed in far enough to show single dots instead of clusters?
+#'
+#' The map can sit between whole zoom levels (zoomSnap = 0.25). The cluster
+#' plugin rounds the zoom to the nearest whole level before deciding, so we
+#' round the same way (floor(z + 0.5) matches JavaScript's Math.round).
+#'
+#' @param zoom The map's zoom level (input$map_zoom; NULL before it is drawn).
+#' @return TRUE when single dots are shown, FALSE when clusters are.
+map_is_zoomed_in <- function(zoom) {
+  !is.null(zoom) && floor(zoom + 0.5) >= MAP_DOTS_ZOOM
+}
+
+
+#' The two explanation lines at the bottom of the map key
+#'
+#' @param zoomed_in TRUE when single dots are shown (see map_is_zoomed_in()).
+#' @return Character vector of two lines.
+map_key_note <- function(zoomed_in) {
+  if (zoomed_in) {
+    c("One dot = one school", "Ring = selected school")
+  } else {
+    c("Number = schools in cluster", "Colour = median reported share")
+  }
+}
+
+
+#' City of the school nearest to a point (for the place breadcrumb)
+#'
+#' The data has no neighbourhood names, so the breadcrumb shows the city.
+#'
+#' @param pts Data frame from map_points().
+#' @param lng,lat The point, e.g. the map centre.
+#' @return One city name, or NA if there are no schools or no point.
+map_nearest_city <- function(pts, lng, lat) {
+  if (nrow(pts) == 0 || is.null(lng) || is.null(lat)) return(NA_character_)
+  # Away from the equator a degree of longitude is shorter than a degree of
+  # latitude; multiplying by cos(latitude) makes the two comparable.
+  dx <- (pts$longitude - lng) * cos(lat * pi / 180)
+  dy <- pts$latitude - lat
+  pts$city[which.min(dx^2 + dy^2)]
+}
+
+
 #' Turn a timeline label back into a data year ("2024–25" -> "2024-2025")
 #'
 #' @param label Character display label from ATLAS_YEAR_LABELS.
@@ -330,7 +377,9 @@ map_explore_ui <- function(ns) {
 #'
 #' @param measure_label Name of the measure the dots are coloured by (text or
 #'   an output that shows it).
-map_key_ui <- function(measure_label) {
+#' @param note Explanation lines under the swatches (an output, because the
+#'   text changes with the zoom).
+map_key_ui <- function(measure_label, note) {
   items <- lapply(names(MAP_CLASS_FILLS), function(class) {
     tags$li(
       span(
@@ -346,7 +395,7 @@ map_key_ui <- function(measure_label) {
     h2(class = "atlas-map-key-title", "Map key"),
     div(class = "atlas-map-key-measure", measure_label),
     tags$ul(class = "atlas-map-key-list", items),
-    p(class = "atlas-map-key-note", "One dot = one school")
+    note
   )
 }
 
@@ -396,8 +445,14 @@ mod_map_ui <- function(id) {
     leafletOutput(ns("map"), width = "100%", height = "100%"),
     map_explore_ui(ns),
     map_info_ui(ns),
-    map_key_ui(textOutput(ns("key_measure"), inline = TRUE)),
-    map_timeline_ui(ns("year"))
+    map_key_ui(
+      measure_label = textOutput(ns("key_measure"), inline = TRUE),
+      note = uiOutput(ns("key_note"))
+    ),
+    map_timeline_ui(ns("year")),
+    # These two change with the zoom, so the server builds them:
+    uiOutput(ns("breadcrumb")),   # place name, top centre (zoomed in only)
+    uiOutput(ns("zoom_button"))   # "+ Zoom to Explore Schools" / "− Back to Ontario"
   )
 }
 
@@ -579,6 +634,81 @@ mod_map_server <- function(id, app_state, atlas_data) {
       leafletProxy("map") |>
         flyTo(lng = school$longitude, lat = school$latitude, zoom = MAP_SEARCH_ZOOM)
     }, ignoreInit = TRUE)
+
+    # --- Zoom-aware parts: key text, zoom buttons, place breadcrumb ----------
+
+    # TRUE when single dots are shown, FALSE when clusters are. Leaflet sends
+    # input$map_zoom after every zoom; we only change this value when it flips,
+    # so the key and buttons aren't rebuilt on every small zoom step.
+    zoomed_in <- reactiveVal(FALSE)
+    observeEvent(input$map_zoom, {
+      now_zoomed_in <- map_is_zoomed_in(input$map_zoom)
+      if (!identical(now_zoomed_in, zoomed_in())) zoomed_in(now_zoomed_in)
+    })
+
+    output$key_note <- renderUI({
+      lines <- map_key_note(zoomed_in())
+      div(class = "atlas-map-key-note", lines[1], tags$br(), lines[2])
+    })
+
+    # Only one button shows at a time.
+    output$zoom_button <- renderUI({
+      if (zoomed_in()) {
+        actionButton(session$ns("back_to_ontario"), "− Back to Ontario",  # − = "−"
+                     class = "atlas-map-zoom-btn")
+      } else {
+        actionButton(session$ns("zoom_to_explore"), "+ Zoom to Explore Schools",
+                     class = "atlas-map-zoom-btn")
+      }
+    })
+
+    # "+ Zoom to Explore Schools": go to the chosen board's schools if a board
+    # filter is set, otherwise to Toronto.
+    observeEvent(input$zoom_to_explore, {
+      pts <- year_points()
+      board_chosen <- !identical(app_state$map_filters$board, "ALL")
+      if (board_chosen && nrow(pts) > 0) {
+        leafletProxy("map") |>
+          flyToBounds(
+            min(pts$longitude), min(pts$latitude),
+            max(pts$longitude), max(pts$latitude)
+          )
+      } else {
+        leafletProxy("map") |>
+          flyTo(MAP_TORONTO_VIEW$lng, MAP_TORONTO_VIEW$lat, MAP_TORONTO_VIEW$zoom)
+      }
+    })
+
+    # "− Back to Ontario": back to the province view.
+    observeEvent(input$back_to_ontario, {
+      leafletProxy("map") |>
+        flyToBounds(
+          MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
+          MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
+        )
+    })
+
+    # Place breadcrumb (zoomed in only). Shows the selected school's city
+    # while that school is on screen, otherwise the city of the school
+    # nearest the map centre.
+    output$breadcrumb <- renderUI({
+      if (!zoomed_in()) return(NULL)
+      pts <- year_points()
+      centre <- input$map_center
+      bounds <- input$map_bounds   # list(north, east, south, west)
+
+      city <- NA_character_
+      selected <- pts[pts$id %in% selected_id(), ]
+      if (nrow(selected) == 1 && !is.null(bounds)) {
+        on_screen <- selected$latitude  >= bounds$south && selected$latitude  <= bounds$north &&
+                     selected$longitude >= bounds$west  && selected$longitude <= bounds$east
+        if (on_screen) city <- selected$city
+      }
+      if (is.na(city)) city <- map_nearest_city(pts, centre$lng, centre$lat)
+
+      if (is.na(city)) return(NULL)
+      div(class = "atlas-map-breadcrumb", city)
+    })
 
     # Redraw only the school layer, so the view stays where the user left it.
     observe({

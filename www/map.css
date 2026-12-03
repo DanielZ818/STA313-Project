@@ -218,3 +218,42 @@ body:has(.atlas-topbar) .atlas-map-shell {
   flex: 1;
   margin-bottom: 0;
 }
+
+/* Zoom button (bottom right). It sits above Leaflet's own +/- control and
+ * the attribution line, which are also in the bottom-right corner. */
+.atlas-map-shell .atlas-map-zoom-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 100px;
+  z-index: 1000;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: 999px;
+  box-shadow: var(--atlas-shadow);
+  color: var(--atlas-ink-strong);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+}
+
+.atlas-map-shell .atlas-map-zoom-btn:hover,
+.atlas-map-shell .atlas-map-zoom-btn:focus-visible {
+  background: var(--atlas-surface-pill);
+}
+
+/* Place breadcrumb (top centre, zoomed in only) */
+.atlas-map-shell .atlas-map-breadcrumb {
+  position: absolute;
+  left: 50%;
+  top: 1rem;
+  transform: translateX(-50%);
+  z-index: 1000;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-border);
+  border-radius: 999px;
+  box-shadow: var(--atlas-shadow);
+  color: var(--atlas-ink-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.35rem 1rem;
+}
