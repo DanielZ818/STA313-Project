@@ -27,7 +27,7 @@
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$schools)
 #
-# STATUS: Step 9 of 15 (board, type and level filters with school count).
+# STATUS: Step 10 of 15 (school search that zooms to the school).
 # ==============================================================================
 
 
@@ -66,6 +66,10 @@ MAP_ONTARIO_BOUNDS <- list(lng1 = -95.16, lat1 = 41.68, lng2 = -74.34, lat2 = 56
 
 # Zoom level (about city-district scale) where clusters break into single dots.
 MAP_DOTS_ZOOM <- 12
+
+# Zoom level the map flies to when a school is chosen in the search box
+# (neighbourhood scale: past MAP_DOTS_ZOOM, so the school shows as its own dot).
+MAP_SEARCH_ZOOM <- 15
 
 
 #' Put each share (0-1) into one of the five colour classes
@@ -237,6 +241,30 @@ map_count_text <- function(n) {
 }
 
 
+#' Choices for the "Search school…" box
+#'
+#' Many school names repeat (in 2024-25, 496 names are shared), so the shown
+#' text adds the board and city. A few schools are split into an elementary
+#' and a secondary part with the same name, board and city; only for those
+#' the level is added too, so every option reads differently.
+#'
+#' @param pts Data frame from map_points() (the schools currently on the map).
+#' @return Named character vector: names = "School name (Board · City)" or
+#'   "School name (Board · City · Level)", values = 6-character school ids.
+#'   Sorted by school name.
+map_search_choices <- function(pts) {
+  pts <- pts[order(pts$name, pts$board_name, pts$city), ]
+  details <- paste(pts$board_name, pts$city, sep = " · ")  # · = "·"
+
+  # Labels that would appear more than once get the school level added.
+  label <- paste(pts$name, details)
+  repeated <- label %in% label[duplicated(label)]
+  details[repeated] <- paste(details[repeated], pts$school_level[repeated], sep = " · ")
+
+  setNames(pts$id, paste0(pts$name, " (", details, ")"))
+}
+
+
 #' Turn a timeline label back into a data year ("2024–25" -> "2024-2025")
 #'
 #' @param label Character display label from ATLAS_YEAR_LABELS.
@@ -276,6 +304,13 @@ map_explore_ui <- function(ns) {
   div(
     class = "atlas-map-explore",
     h2(class = "atlas-map-explore-title", "Explore schools"),
+    # Server-side search: the browser only receives the names that match what
+    # the user types, not all ~4,900 schools at once. The server fills it in.
+    selectizeInput(
+      ns("search"), "Search school",
+      choices = NULL,
+      options = list(placeholder = "Search school…")  # … = "…"
+    ),
     selectInput(ns("board"), "School board", choices = c("All boards" = "ALL")),
     selectInput(ns("school_type"), "School type", choices = c("All types" = "ALL")),
     selectInput(ns("school_level"), "School level", choices = c("All levels" = "ALL")),
@@ -500,6 +535,50 @@ mod_map_server <- function(id, app_state, atlas_data) {
     output$school_count <- renderText({
       map_count_text(nrow(year_points()))
     })
+
+    # The selected school's 6-character id (NULL = none selected). Search sets
+    # it now; Step 12 will draw its ring and detail card from it.
+    selected_id <- reactiveVal(NULL)
+
+    # Search choices = the schools currently on the map (selected year, after
+    # filters). Refilled whenever the year or filters change. If the selected
+    # school is no longer on the map (filtered out, or not open that year),
+    # the selection is cleared.
+    observe({
+      pts <- year_points()
+      current <- isolate(selected_id())
+      if (!is.null(current) && !(current %in% pts$id)) {
+        selected_id(NULL)
+        current <- NULL
+      }
+      updateSelectizeInput(
+        session, "search",
+        choices = map_search_choices(pts),
+        selected = if (is.null(current)) character(0) else current,
+        server = TRUE
+      )
+    })
+
+    # A school chosen in the search box: select it and fly to it.
+    # `last_search` remembers the box's previous value (a plain variable, not
+    # reactive) so we can tell a real new choice from an echo.
+    last_search <- ""
+    observeEvent(input$search, {
+      id <- input$search
+      is_new_choice <- !identical(id, last_search)
+      last_search <<- id  # "<<-" updates the variable outside this function
+      # Skip the empty box, and the echo when the code above re-fills the box
+      # with the school that is already selected (otherwise every year change
+      # would fly the map back to that school).
+      if (!nzchar(id) || !is_new_choice) return()
+
+      school <- year_points()[year_points()$id == id, ]
+      if (nrow(school) == 0) return()
+
+      selected_id(id)
+      leafletProxy("map") |>
+        flyTo(lng = school$longitude, lat = school$latitude, zoom = MAP_SEARCH_ZOOM)
+    }, ignoreInit = TRUE)
 
     # Redraw only the school layer, so the view stays where the user left it.
     observe({
