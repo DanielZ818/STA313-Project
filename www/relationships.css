@@ -35,10 +35,13 @@
   .r3-view { padding:8px; }
   .r3-view .r3-box { padding:12px; }
 }
-.r3-view .r3-benchmark {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.6rem 1.5rem;}
-.r3-view .r3-median {color:#111; font-weight:700; white-space:nowrap;}
-.r3-view .r3-median span {margin-left:.4em;}
-
+.r3-view .r3-benchmark {display:flex; flex-wrap:wrap; align-items:flex-start; gap:1rem; margin-bottom:1rem;}
+.r3-view .r3-benchmark > div {flex:2 1 24rem; min-width:0;}
+.r3-view .r3-province-card {flex:1 1 18rem; min-width:0; padding:1rem; border:1px solid var(--atlas-border,#cfdad2); border-radius:10px; background:#f8faf9; overflow-x:auto;}
+.r3-view .r3-province-card h4 {font:inherit; font-size:1.25rem; font-weight:600; margin:0 0 .35rem;}
+.r3-view .r3-province-card > .shiny-text-output {font-size:.9em; color:var(--atlas-ink-muted,#536a64);}
+.r3-view .r3-province-current {display:flex; align-items:baseline; justify-content:space-between; gap:.8rem; margin:.75rem 0 .4rem;}
+.r3-view .r3-province-current strong {color:#111; font-size:1.25em; font-weight:700;}
 
 /* Keep browser controls, Bootstrap headings and slider labels on the Atlas font. */
 .r3-view :is(h2, h3, p, label, summary, button, input, select, option,
