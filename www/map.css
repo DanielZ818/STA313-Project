@@ -35,8 +35,20 @@
   height: calc(100vh - var(--atlas-map-top-offset));
 }
 
+/* Height of the top bar (.atlas-topbar in www/base.css), added up from its
+ * parts. Most sizes there are in rem, which grows with the browser's default
+ * font size, so a fixed px value fits only one setting (48px at the default
+ * 16px, but ~53px at "Large", which gave a page scrollbar). The tallest
+ * thing in the bar is a nav button:
+ *   button text  0.85rem x line-height 1.5   = 1.275rem
+ *   button padding  0.3rem top + bottom      = 0.6rem
+ *   button border   1px top + bottom         = 2px
+ *   bar padding     0.45rem top + bottom     = 0.9rem
+ *   bar bottom border                        = 1px
+ *   total = 2.775rem + 3px  (47.4px at 16px, 53px at 18px)
+ * If the top bar's sizes change in base.css, update this sum to match. */
 body:has(.atlas-topbar) .atlas-map-shell {
-  --atlas-map-top-offset: 48px;
+  --atlas-map-top-offset: calc(2.775rem + 3px);
 }
 
 .atlas-map-shell .leaflet-container {
