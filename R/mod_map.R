@@ -698,22 +698,22 @@ mod_map_server <- function(id, app_state, atlas_data) {
           options = tileOptions(pane = "place_labels", maxNativeZoom = 16)
         )
 
-      # TODO: Daniel to add data/ontario_outline.rds (simplified Natural Earth
-      # boundary as a data frame with `lng`/`lat` columns, NA rows between
-      # rings) and expose it as atlas_data$ontario_outline. Until then the map
-      # is drawn without the cream province shape.
+      # Ontario as a pale cream shape with a thin grey border. Daniel's
+      # pipeline stores the simplified Natural Earth boundary as a plain data
+      # frame of `lng`/`lat` points (an NA row separates the mainland from an
+      # island ring), so addPolygons() can draw it without the sf package.
+      # load_atlas_data() stops the app if the file is missing, so it is
+      # always here. It sits in its own pane under the labels and the school
+      # dots, and ignores clicks so they still reach the map.
       outline <- atlas_data$ontario_outline
-      if (!is.null(outline)) {
-        map <- map |>
-          addPolygons(
-            lng = outline$lng, lat = outline$lat,
-            fillColor = ATLAS_PALETTE$map_ontario, fillOpacity = 0.85,
-            color = "#9AA39E", weight = 1,
-            options = pathOptions(pane = "ontario_outline", interactive = FALSE)
-          )
-      }
 
       map |>
+        addPolygons(
+          lng = outline$lng, lat = outline$lat,
+          fillColor = ATLAS_PALETTE$map_ontario, fillOpacity = 0.85,
+          color = "#9AA39E", weight = 1,
+          options = pathOptions(pane = "ontario_outline", interactive = FALSE)
+        ) |>
         fitBounds(
           MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
           MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
