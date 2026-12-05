@@ -174,15 +174,19 @@ mod_relationships_ui <- function(id) {
       "input.tab === 'explore'", ns = id_for,
       box(
         tags$h3("How much do results vary among similar schools?"),
-        answer("ontario_answer"),
         tags$div(class = "r3-benchmark",
-          txt("benchmark"),
-          tags$div(class = "r3-median", "Ontario median",
-                   shiny::textOutput(id_for("province_median"), inline = TRUE))
+          tags$div(answer("ontario_answer"), txt("benchmark")),
+          tags$aside(class = "r3-province-card", `aria-label` = "Ontario medians",
+            tags$h4("Ontario medians"),
+            txt("province_year"),
+            tags$div(class = "r3-province-current",
+              shiny::textOutput(id_for("province_test"), inline = TRUE),
+              tags$strong(shiny::textOutput(id_for("province_median"), inline = TRUE))
+            ),
+            more("Other assessments", shiny::tableOutput(id_for("province_medians")))
+          )
         ),
-        more("See Ontario medians for all assessments",
-             shiny::tableOutput(id_for("province_medians"))),
-        
+
         shiny::plotOutput(
           id_for("ontario_plot"), height = "400px",
           hover = shiny::hoverOpts(id_for("ontario_hover"),
@@ -440,12 +444,19 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       )
     })
     
+    output$province_year <- shiny::renderText({
+      paste(sub("-", "–", shiny::req(input$year), fixed = TRUE), "· All reporting schools")
+    })
+    output$province_test <- shiny::renderText(test_name())
     output$province_median <- shiny::renderText(rel_pct(rel_med(assessed()$result)))
     output$province_medians <- shiny::renderTable({
       shiny::req(input$year)
+      shiny::req(input$test)
       rows <- d[d$year %in% input$year, , drop = FALSE]
       do.call(rbind, lapply(names(rel_tests), function(g) {
         keys <- rel_tests[[g]]
+        keys <- keys[keys != input$test]
+        if (!length(keys)) return(NULL)
         data.frame(Grade = g, Assessment = names(keys),
                    "Ontario median" = vapply(unname(keys), function(k)
                      rel_pct(rel_med(rows[[k]])), character(1)),
