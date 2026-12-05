@@ -3132,6 +3132,9 @@
     "data/matching_pool.rds": {
       "checksum": "33cb64394cd62cc74e7ec3b725747b4d"
     },
+    "data/ontario_outline.rds": {
+      "checksum": "1a6bc70a755405eec4757659666053c9"
+    },
     "data/schools.rds": {
       "checksum": "9991703c21bfb921a2e19066acba44f3"
     },
@@ -3139,7 +3142,7 @@
       "checksum": "ac8ac7a0b423570f491d064aab352538"
     },
     "R/01_data_loader.R": {
-      "checksum": "ac5b9a69c7909c2b296c0d77c1f17162"
+      "checksum": "6b493e021720c7947fa2eff62d8adbae"
     },
     "R/02_state.R": {
       "checksum": "7803f3fb27d615eb0ccc23758b7ec1b6"
