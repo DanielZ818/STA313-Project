@@ -785,8 +785,16 @@ mod_map_server <- function(id, app_state, atlas_data) {
     sync_filter <- function(name) {
       observeEvent(input[[name]], {
         filters <- app_state$map_filters
-        if (!identical(input[[name]], filters[[name]])) {
-          filters[[name]] <- input[[name]]
+        value <- input[[name]]
+        # If the dropdown is emptied (e.g. text deleted with Backspace), don't
+        # save the empty value: "" would match no schools and character(0)
+        # would break the filtering. Put the dropdown back to the saved value.
+        if (is.null(value) || length(value) == 0 || !nzchar(value)) {
+          updateSelectInput(session, name, selected = filters[[name]])
+          return()
+        }
+        if (!identical(value, filters[[name]])) {
+          filters[[name]] <- value
           app_state$map_filters <- filters
         }
       }, ignoreInit = TRUE)
@@ -849,8 +857,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
       last_search <<- id  # "<<-" updates the variable outside this function
       # Skip the empty box, and the echo when the code above re-fills the box
       # with the school that is already selected (otherwise every year change
-      # would fly the map back to that school).
-      if (!nzchar(id) || !is_new_choice) return()
+      # would fly the map back to that school). A cleared box can send NULL,
+      # character(0) or "", so check for all three, in this order: nzchar()
+      # of NULL or character(0) is empty, and `if` would stop with an error.
+      if (is.null(id) || length(id) == 0 || !nzchar(id) || !is_new_choice) return()
 
       school <- year_points()[year_points()$id == id, ]
       if (nrow(school) == 0) return()
@@ -858,7 +868,9 @@ mod_map_server <- function(id, app_state, atlas_data) {
       selected_id(id)
       leafletProxy("map") |>
         flyTo(lng = school$longitude, lat = school$latitude, zoom = MAP_SEARCH_ZOOM)
-    }, ignoreInit = TRUE)
+    # ignoreNULL = FALSE: also run when the box is cleared to NULL, so
+    # last_search is reset and picking the same school again still works.
+    }, ignoreInit = TRUE, ignoreNULL = FALSE)
 
     # --- Selection: click a dot, ring + label, detail card, × to clear -------
 
