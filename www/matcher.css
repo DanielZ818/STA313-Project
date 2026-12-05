@@ -1,5 +1,58 @@
 /* ============================================================================
  * Figure 2C (Similar School Matcher) Styles — Owned by Joonha
+#  Stylesheet: www/matcher.css
+#  Standalone test runner: dev/run_mod_matcher.R
  * ========================================================================== */
 
 /* Add styles for Marker 9 factor toggle bar and reactable ranked table. */
+.atlas-matcher-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* Let the title wrap while the Back button keeps its width. */
+.atlas-matcher-header > div {
+  min-width: 0;
+}
+
+.atlas-matcher-header > button {
+  flex-shrink: 0;
+}
+
+.atlas-matcher-factors {
+  margin: 20px 0;
+}
+
+.atlas-matcher-factors .btn {
+  color: #203f3b;
+  background: #fff;
+  border: 1px solid #206b62;
+  white-space: normal;
+}
+
+.atlas-matcher-factors .btn.active {
+  color: #fff;
+  background: #206b62;
+}
+
+.atlas-matcher-factors .btn:focus-visible {
+  outline: 3px solid #a94f2f;
+  outline-offset: 2px;
+}
+
+.atlas-matcher .reactable {
+  max-width: 100%;
+}
+
+.atlas-matcher .rt-table {
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  .atlas-matcher-header {
+    flex-direction: column;
+  }
+}
