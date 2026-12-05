@@ -32,8 +32,9 @@
 #   Show differences as signed pp (`fmt_pp_diff(..., digits = 0)`), average gap
 #   as unsigned 1-decimal pp (`fmt_pp_diff(..., digits = 1, signed = FALSE)`),
 #   and ties sharing the same rank (`min_rank()`).
-# - Clicking a candidate row updates `app_state$school_b_id` (or `school_a_id`
-#   when `app_state$change_target == "A"`) and returns to `"compare"`.
+# - Selecting a candidate row and clicking "Compare selected school" updates
+#   `app_state$school_b_id` (or `school_a_id` when `app_state$change_target == "A"`)
+#   and returns to `"compare"`.
 # ==============================================================================
 
 #' Rank candidate schools with similar community backgrounds (equal weights)
@@ -119,150 +120,388 @@ rank_similar_schools <- function(
 
 mod_matcher_ui <- function(id) {
   ns <- NS(id)
-
+  
   div(
-    class = "atlas-view",
+    class = "atlas-view atlas-matcher",
+    
     div(
-      class = "d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
+      class = "atlas-matcher-header",
       div(
-        div(class = "atlas-kicker", "FIGURE 2C / CHANGE COMPARISON SCHOOL"),
+        div(class = "atlas-kicker", "FIND A COMPARISON SCHOOL"),
         h1(class = "atlas-title", "Find a similar school"),
         uiOutput(ns("anchor_subtitle"))
       ),
-      actionButton(ns("back_overview"), "\u2190 Back to overview", class = "atlas-btn-ghost")
+      actionButton(
+        ns("back_overview"), "← Back to overview",
+        class = "atlas-btn-ghost"
+      )
     ),
-
+    
     div(
       class = "atlas-card",
-      # TODO(Joonha - UI 1): Add Marker 9 factor toggle pills here (e.g.
-      #   `checkboxGroupButtons` or custom `.atlas-toggle-pill` buttons)
-      #   for: "Low-income share", "Parents without credentials", "First language not English".
-
-      # TODO(Joonha - UI 2): Replace `tableOutput(ns("stub_matches"))` with
-      #   `reactableOutput(ns("match_table"))` so clicking any row selects it.
-
-      div(
-        class = "atlas-todo-slot mb-3",
-        strong("Stub (Joonha): "),
-        "Add the 3 factor toggle pills (Marker 9) and replace the static preview below with an interactive ",
-        "`reactable()` where clicking a row picks the match and returns to Compare."
+      
+      h2(class = "h5 fw-bold", "What should be similar?"),
+      p(
+        class = "text-muted",
+        "Choose the background factors to use when finding matches."
       ),
-      tableOutput(ns("stub_matches")),
+      
+      div(
+        class = "atlas-matcher-factors",
+        shinyWidgets::checkboxGroupButtons(
+          inputId = ns("factors"),
+          label = NULL,
+          choices = c(
+            "Low-income share" = "pct_low_income",
+            "Parents without credentials" = "pct_no_credential",
+            "First language not English" = "pct_not_english"
+          ),
+          selected = c("pct_low_income", "pct_no_credential", "pct_not_english"),
+          justified = FALSE,
+          checkIcon = list(yes = icon("check"))
+        )
+      ),
+      
+      uiOutput(ns("match_status")),
+      reactableOutput(ns("match_table")),
+      
       div(
         class = "mt-3",
+        uiOutput(ns("selection_summary")),
         actionButton(
-          ns("pick_top_match"),
-          "Use #1 match & return to Compare",
+          ns("confirm_match"),
+          "Compare selected school →",
           class = "atlas-btn-primary"
         )
       ),
-
-      # TODO: remove this <details> data preview once you build Figure 2C
+      
       tags$details(
-        class = "mt-3",
-        tags$summary(
-          class = "small fw-semibold text-muted",
-          style = "cursor: pointer;",
-          "Sample data preview: head(matching_pool) in anchor board/year"
+        class = "mt-4",
+        tags$summary("How are matches ranked?"),
+        p(
+          class = "atlas-footnote mt-2",
+          paste(
+            "Candidates are in the same school board, grade range,",
+            "and school year as the reference school.",
+            "Average gap is the mean absolute difference across",
+            "your selected factors, with equal weight for each factor.",
+            "Lower values mean more similar reported backgrounds.",
+            "Ties share a rank."
+          )
         ),
-        div(
-          class = "mt-2",
-          tableOutput(ns("preview_pool"))
+        p(
+          class = "atlas-footnote",
+          paste(
+            "Differences are candidate minus reference school,",
+            "in percentage points (pp).",
+            "Schools missing any selected factor are excluded.",
+            "Similar backgrounds do not imply equal resources",
+            "or school quality."
+          )
         )
-      ),
-
-      p(
-        class = "atlas-footnote mt-3 mb-0",
-        "Differences are candidate minus anchor school in percentage points (pp). Ties share a rank."
       )
     )
   )
 }
 
+
 mod_matcher_server <- function(id, app_state, atlas_data) {
   moduleServer(id, function(input, output, session) {
-    # When replacing B, anchor is A; when replacing A, anchor is B
+    
+    factor_labels <- c(
+      pct_low_income = "Low-income share",
+      pct_no_credential = "Parents without credentials",
+      pct_not_english = "First language not English"
+    )
+    
+    # Keep the opposite school as the reference.
     reference_id <- reactive({
-      if (identical(app_state$change_target, "A")) app_state$school_b_id else app_state$school_a_id
+      if (identical(app_state$change_target, "A")) {
+        app_state$school_b_id
+      } else {
+        app_state$school_a_id
+      }
     })
-
-    # TODO(Joonha - Server 1): Pass user-selected `factors` from Marker 9 toggles
-    #   into `rank_similar_schools(...)` below (guard against 0 factors selected).
+    
+    reference_row <- reactive({
+      get_school_record(
+        atlas_data$schools,
+        reference_id(),
+        app_state$year
+      )
+    })
+    
+    selected_factors <- reactive({
+      intersect(input$factors, names(factor_labels))
+    })
+    
+    # rank_similar_schools() returns an empty tibble if the another school is 
+    # missing one of the chosen factors, so check first and tell user which
+    # factor to untick
+    problem_message <- reactive({
+      ref <- reference_row()
+      factors <- selected_factors()
+      
+      if (nrow(ref) != 1) {
+        return("The reference school has no record for this year.")
+      }
+      if (length(factors) == 0) {
+        return("Select at least one background factor.")
+      }
+      
+      missing <- factors[is.na(ref[1, factors])]
+      
+      if (length(missing) > 0) {
+        return(paste0(
+          "The reference school has no reported value for: ",
+          paste(unname(factor_labels[missing]), collapse = ", "),
+          ". Deselect these factors to continue."
+        ))
+      }
+      
+      NULL
+    })
+    
     ranked_matches <- reactive({
+      if (!is.null(problem_message())) {
+        return(tibble())
+      }
+      
       rank_similar_schools(
         matching_pool = atlas_data$matching_pool,
         anchor_school_id = reference_id(),
-        year = app_state$year
+        year = app_state$year,
+        factors = selected_factors()
       )
     })
-
-    # TODO(Joonha - Server 2): Render `output$match_table <- renderReactable(...)`
-    #   with `onClick = JS(...)` sending the clicked `school_number` to Shiny
-    #   (e.g. `Shiny.setInputValue(ns('selected_match_id'), rowInfo.values.school_number, {priority: 'event'})`).
-
-    # TODO(Joonha - Server 3): Observe `input$selected_match_id` to update
-    #   `app_state$school_b_id` (or `school_a_id`) and call `navigate_to(app_state, "compare", record_history = FALSE)`.
-
-    output$anchor_subtitle <- renderUI({
-      ref <- get_school_record(atlas_data$schools, reference_id(), app_state$year)
-      if (nrow(ref) == 0L) {
-        return(p(class = "atlas-subtitle", "Select factors to find a matching school."))
+    
+    # reactable returns the original data-row index, including
+    # when the user searches, sorts or changes pages.
+    selected_school_id <- reactive({
+      row <- getReactableState(
+        "match_table",
+        "selected",
+        session = session
+      )
+      matches <- ranked_matches()
+      
+      if (length(row) != 1 || is.na(row) || row < 1 || row > nrow(matches)) {
+        return(NULL)
       }
+      
+      matches$school_number[[row]]
+    })
+    
+    output$anchor_subtitle <- renderUI({
+      ref <- reference_row()
+      
+      if (nrow(ref) != 1) {
+        return(p(
+          class = "atlas-subtitle",
+          "Return to Compare and select a reference school."
+        ))
+      }
+      
       p(
         class = "atlas-subtitle",
         paste0(
-          "Compare backgrounds with ", ref$school_name, " (",
-          ref$board_name, " / Grades ", ref$grade_range, " / ", fmt_year_short(app_state$year), ")."
+          "Reference: ", ref$school_name,
+          " · ", ref$board_name,
+          " · Grades ", ref$grade_range,
+          " · ", fmt_year_short(app_state$year)
         )
       )
     })
-
-    output$stub_matches <- renderTable({
-      df <- ranked_matches()
-      if (nrow(df) == 0L) {
-        return(data.frame(Message = "No matching candidates with complete factor values."))
+    
+    output$match_status <- renderUI({
+      problem <- problem_message()
+      
+      if (!is.null(problem)) {
+        return(div(
+          class = "alert alert-info mt-3",
+          role = "status",
+          problem
+        ))
       }
-      df |>
-        slice_head(n = 5L) |>
-        transmute(
-          Rank = .data$rank,
-          `Closest matches` = .data$school_name,
-          `Low income` = fmt_pp_diff(.data$diff_low_income),
-          `No credentials` = fmt_pp_diff(.data$diff_no_credential),
-          `Non-English` = fmt_pp_diff(.data$diff_not_english),
-          `Average gap` = fmt_pp_diff(.data$avg_gap, digits = 1L, signed = FALSE)
+      
+      n <- nrow(ranked_matches())
+      
+      if (n == 0) {
+        return(div(
+          class = "alert alert-info mt-3",
+          role = "status",
+          paste(
+            "No matching schools have complete data for",
+            "the selected factors. Try selecting fewer factors."
+          )
+        ))
+      }
+      
+      p(
+        class = "text-muted mt-3",
+        role = "status",
+        paste0(
+          n, " eligible ",
+          if (n == 1) "school" else "schools",
+          " · Same board, grade range and year.",
+          " Select a row, then click Compare."
         )
+      )
     })
-
-    # TODO: remove preview output when replacing stub
-    output$preview_pool <- renderTable({
-      ref <- get_school_record(atlas_data$schools, reference_id(), app_state$year)
-      pool <- atlas_data$matching_pool |>
-        filter(.data$year == app_state$year)
-      if (nrow(ref) == 1L) {
-        pool <- filter(pool, .data$board_number == ref$board_number)
+    
+    output$match_table <- renderReactable({
+      matches <- ranked_matches()
+      factors <- selected_factors()
+      
+      if (nrow(matches) == 0) {
+        return(NULL)
       }
-      pool |>
-        select(
-          "school_number", "school_name", "grade_range",
-          "pct_low_income", "pct_no_credential", "pct_not_english"
-        ) |>
-        head(5L)
-    })
-
-    observeEvent(input$pick_top_match, {
-      df <- ranked_matches()
-      if (nrow(df) > 0L) {
-        chosen <- df$school_number[[1L]]
-        if (identical(app_state$change_target, "A")) {
-          app_state$school_a_id <- chosen
-        } else {
-          app_state$school_b_id <- chosen
-        }
+      
+      # Keep all three gap columns in the data and just hide unchecked factors.
+      gap_column <- function(label, factor) {
+        colDef(
+          name = label,
+          show = factor %in% factors,
+          align = "right",
+          minWidth = 140,
+          cell = function(value) {
+            fmt_pp_diff(value)
+          }
+        )
       }
-      navigate_to(app_state, "compare", record_history = FALSE)
+      
+      reactable(
+        matches,
+        columns = list(
+          rank = colDef(
+            name = "Rank",
+            width = 65,
+            align = "center"
+          ),
+          school_number = colDef(show = FALSE),
+          school_name = colDef(
+            name = "School",
+            minWidth = 240
+          ),
+          board_name = colDef(show = FALSE),
+          grade_range = colDef(show = FALSE),
+          diff_low_income = gap_column(
+            "Low-income gap", "pct_low_income"
+          ),
+          diff_no_credential = gap_column(
+            "Parent education gap", "pct_no_credential"
+          ),
+          diff_not_english = gap_column(
+            "First-language gap", "pct_not_english"
+          ),
+          avg_gap = colDef(
+            name = "Average gap",
+            minWidth = 130,
+            align = "right",
+            cell = function(value) {
+              fmt_pp_diff(value, digits = 1, signed = FALSE)
+            }
+          )
+        ),
+        selection = "single",
+        onClick = "select",
+        defaultSelected = NULL,
+        searchable = TRUE,
+        defaultPageSize = 10,
+        showPageSizeOptions = TRUE,
+        pageSizeOptions = c(5, 10, 20),
+        paginationType = "simple",
+        highlight = TRUE,
+        bordered = FALSE,
+        striped = FALSE,
+        defaultSorted = list(rank = "asc"),
+        theme = reactableTheme(
+          color = ATLAS_PALETTE$ink,
+          backgroundColor = ATLAS_PALETTE$surface,
+          borderColor = ATLAS_PALETTE$border,
+          highlightColor = ATLAS_PALETTE$highlight,
+          rowSelectedStyle = list(
+            backgroundColor = ATLAS_PALETTE$highlight,
+            fontWeight = "600"
+          ),
+          style = list(
+            fontFamily = "inherit",
+            fontSize = "14px"
+          )
+        )
+      )
     })
-
+    
+    # Reset row selection when the candidate table updates so an old row index
+    # doesn't stay highlighted.
+    observeEvent(
+      list(
+        reference_id(),
+        app_state$year,
+        input$factors,
+        app_state$change_target
+      ),
+      {
+        updateReactable(
+          "match_table",
+          selected = NA_integer_,
+          session = session
+        )
+      },
+      ignoreInit = TRUE
+    )
+    
+    output$selection_summary <- renderUI({
+      id <- selected_school_id()
+      
+      if (is.null(id)) {
+        return(p(
+          class = "text-muted",
+          "No school selected."
+        ))
+      }
+      
+      matches <- ranked_matches()
+      name <- matches$school_name[
+        match(id, matches$school_number)
+      ]
+      
+      p(
+        strong("Selected: "),
+        name,
+        paste0(" · Replace School ", app_state$change_target)
+      )
+    })
+    
+    observeEvent(input$confirm_match, {
+      chosen <- selected_school_id()
+      
+      if (is.null(chosen)) {
+        showNotification(
+          "Select a school from the table first.",
+          type = "message"
+        )
+        return()
+      }
+      
+      if (identical(app_state$change_target, "A")) {
+        app_state$school_a_id <- chosen
+      } else {
+        app_state$school_b_id <- chosen
+      }
+      
+      # Remove the Compare entry pushed when opening the matcher.
+      # This prevents repeated matcher visits building stale history.
+      navigate_back(app_state, fallback = "compare")
+      
+      if (!identical(isolate(app_state$active_view), "compare")) {
+        navigate_to(
+          app_state, "compare",
+          record_history = FALSE
+        )
+      }
+    })
+    
     observeEvent(input$back_overview, {
       navigate_back(app_state, fallback = "compare")
     })
