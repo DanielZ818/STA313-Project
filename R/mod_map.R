@@ -239,11 +239,23 @@ map_filter_schools <- function(atlas_data, year, filters = list()) {
 
 #' Schools that can be drawn on the map for one year, after the filters
 #'
+#' Convenience wrapper: filters, then calls map_points_from_schools(). Handy
+#' in the console; the module filters once itself and reuses the result.
+#'
 #' @inheritParams map_filter_schools
+#' @return See map_points_from_schools().
+map_points <- function(atlas_data, year, filters = list()) {
+  map_points_from_schools(map_filter_schools(atlas_data, year, filters))
+}
+
+
+#' Turn already-filtered schools into map points
+#'
+#' @param schools Rows from map_filter_schools() (with or without coordinates).
 #' @return One row per mappable school, with ids, labels, coordinates, both
 #'   measures (0-1), display strings, and a colour class + fill per measure.
-map_points <- function(atlas_data, year, filters = list()) {
-  map_filter_schools(atlas_data, year, filters) |>
+map_points_from_schools <- function(schools) {
+  schools |>
     filter(.data$has_coords) |>   # no coordinates = can't be drawn
     transmute(
       id           = .data$school_number,   # 6-character id (= school_a_id)
@@ -845,10 +857,22 @@ mod_map_server <- function(id, app_state, atlas_data) {
       if (!identical(cb, isolate(colour_by()))) colour_by(cb)
     })
 
-    # The mappable schools for the selected year after the place filters.
-    # Depends on the year and place filters only, NOT on the colour toggle.
+    # Filter ONCE per change: every school for the selected year that matches
+    # the place filters, with or without coordinates. Depends on the year and
+    # place filters only, NOT on the colour toggle. Both the map points and
+    # the info card's "no coordinates" count are taken from this.
+    filtered_all <- reactive({
+      map_filter_schools(atlas_data, app_state$year, place_filters())
+    })
+
+    # The mappable schools (those with coordinates), ready to draw.
     year_points <- reactive({
-      map_points(atlas_data, app_state$year, place_filters())
+      map_points_from_schools(filtered_all())
+    })
+
+    # How many matching schools have no coordinates (can't be drawn).
+    no_coords_count <- reactive({
+      sum(!filtered_all()$has_coords)
     })
 
     # Board medians are computed once when the module starts, not on redraws.
@@ -981,9 +1005,9 @@ mod_map_server <- function(id, app_state, atlas_data) {
     output$info_card <- renderUI({
       school <- selected_school()
       if (nrow(school) == 0) {
-        # Matching schools that have no coordinates, for the honest-count note
-        matching <- map_filter_schools(atlas_data, app_state$year, place_filters())
-        return(map_province_card(nrow(year_points()), sum(!matching$has_coords)))
+        # Mappable count + matching schools without coordinates (honest count),
+        # both from the one filter pass above.
+        return(map_province_card(nrow(year_points()), no_coords_count()))
       }
       table <- map_detail_table(school, board_medians, app_state$year)
       map_detail_card(session$ns, school, table, app_state$year)
