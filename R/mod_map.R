@@ -883,7 +883,17 @@ mod_map_server <- function(id, app_state, atlas_data) {
       # Show the school in the search box too. Setting last_search first makes
       # the search observer treat the box's echo as old news, so it won't fly.
       last_search <<- id
-      updateSelectizeInput(session, "search", selected = id)
+      # The search box is server-side (server = TRUE): the browser only holds
+      # the options matching what was last typed, so `selected = id` alone
+      # leaves the box blank for a school that was never searched. Sending the
+      # choices again (with server = TRUE) gives the browser this school's
+      # label, so its name appears in the box.
+      updateSelectizeInput(
+        session, "search",
+        choices = map_search_choices(year_points()),
+        selected = id,
+        server = TRUE
+      )
     })
 
     # × button: clear the selection and empty the search box.
