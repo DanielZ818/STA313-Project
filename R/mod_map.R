@@ -765,8 +765,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
       }
     })
 
+    # Key title. colour_by() is defined further down (with the filters); that's
+    # fine because this code only runs once the whole server function is set up.
     output$key_measure <- renderText({
-      MAP_MEASURES[[app_state$map_filters$colour_by]]
+      MAP_MEASURES[[colour_by()]]
     })
 
     # Board / type / level dropdowns. Fill in the full choice lists once, with
@@ -810,9 +812,43 @@ mod_map_server <- function(id, app_state, atlas_data) {
     sync_filter("school_type")
     sync_filter("school_level")
 
-    # map_points() ignores the colour_by entry of map_filters.
+    # --- Split map_filters into "which schools" and "which colour" ----------
+    #
+    # app_state$map_filters is ONE reactive value holding a list (board,
+    # school_type, school_level, colour_by). Shiny tracks it as a whole: any
+    # code that reads it re-runs when ANY entry changes. So if the filtering
+    # read map_filters directly, clicking the colour toggle would re-filter
+    # all 39k rows, refill the 4,941 search choices and rebuild the info card,
+    # ring and breadcrumb, even though the same schools are on the map.
+    #
+    # A plain reactive() that picks out some entries wouldn't help: it would
+    # re-run on every change and tell everything downstream to re-run too.
+    # A reactiveVal() is different: setting it to a value counts as a change
+    # even if the value is the same, so these observers only set it when the
+    # value REALLY changed. Code that reads place_filters() therefore re-runs
+    # only when board/type/level change, and code that reads colour_by() only
+    # when the toggle changes.
+    #
+    # Both start with the current values, so nothing runs twice at startup.
+    # isolate() reads a reactive value without depending on it (here, and
+    # inside the observers so they don't re-trigger themselves).
+    place_filter_names <- c("board", "school_type", "school_level")
+    place_filters <- reactiveVal(isolate(app_state$map_filters[place_filter_names]))
+    observe({
+      f <- app_state$map_filters[place_filter_names]
+      if (!identical(f, isolate(place_filters()))) place_filters(f)
+    })
+
+    colour_by <- reactiveVal(isolate(app_state$map_filters$colour_by))
+    observe({
+      cb <- app_state$map_filters$colour_by
+      if (!identical(cb, isolate(colour_by()))) colour_by(cb)
+    })
+
+    # The mappable schools for the selected year after the place filters.
+    # Depends on the year and place filters only, NOT on the colour toggle.
     year_points <- reactive({
-      map_points(atlas_data, app_state$year, app_state$map_filters)
+      map_points(atlas_data, app_state$year, place_filters())
     })
 
     # Board medians are computed once when the module starts, not on redraws.
@@ -946,7 +982,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       school <- selected_school()
       if (nrow(school) == 0) {
         # Matching schools that have no coordinates, for the honest-count note
-        matching <- map_filter_schools(atlas_data, app_state$year, app_state$map_filters)
+        matching <- map_filter_schools(atlas_data, app_state$year, place_filters())
         return(map_province_card(nrow(year_points()), sum(!matching$has_coords)))
       }
       table <- map_detail_table(school, board_medians, app_state$year)
@@ -991,7 +1027,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
     # filter is set, otherwise to Toronto.
     observeEvent(input$zoom_to_explore, {
       pts <- year_points()
-      board_chosen <- !identical(app_state$map_filters$board, "ALL")
+      board_chosen <- !identical(place_filters()$board, "ALL")
       if (board_chosen && nrow(pts) > 0) {
         leafletProxy("map") |>
           flyToBounds(
@@ -1039,6 +1075,8 @@ mod_map_server <- function(id, app_state, atlas_data) {
     })
 
     # Redraw only the school layer, so the view stays where the user left it.
+    # Re-runs when the schools change (year_points) or the colour changes
+    # (colour_by); this is the only map code the colour toggle re-runs.
     observe({
       pts <- year_points()
 
@@ -1049,7 +1087,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       }
 
       # Copy the selected measure into generic `value` / `fill` columns.
-      column <- MAP_MEASURE_COLUMNS[[app_state$map_filters$colour_by]]
+      column <- MAP_MEASURE_COLUMNS[[colour_by()]]
       pts$value <- pts[[column]]
       pts$fill  <- pts[[paste0(column, "_fill")]]
 
