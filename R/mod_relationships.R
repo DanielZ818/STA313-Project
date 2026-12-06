@@ -60,13 +60,7 @@ rel_tests <- list(
     Reading = "pct_g6_reading",
     Writing = "pct_g6_writing",
     Mathematics = "pct_g6_math"
-  ),
-  "9" = c(
-    "Mathematics (overall)" = "pct_g9_math",
-    "Academic mathematics" = "pct_g9_academic_math",
-    "Applied mathematics" = "pct_g9_applied_math"
-  ),
-  "10" = c("OSSLT first-attempt pass" = "pct_g10_osslt")
+  )
 )
 
 rel_green  <- "#206B62"
