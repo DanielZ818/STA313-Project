@@ -18,7 +18,7 @@
 #       school_number, school_name, enrolment, enrolment_status
 # - `app_state$rel_context`: stores defaults & handoff board (`board_a`, `board_b`).
 #
-# Quick console inspection (run from Project/app_code/):
+# Quick console inspection (run from the app_code root):
 #   library(dplyr); source("R/00_config.R"); source("R/01_data_loader.R")
 #   atlas_data <- load_atlas_data("data")
 #   glimpse(atlas_data$elementary)
@@ -86,6 +86,31 @@ rel_pct <- function(x) {
   ifelse(is.finite(x), sprintf("%.1f%%", x), "—")
 }
 
+# Pure helpers keep Figure 3's data contract explicit and make scope/trend
+# rules testable without starting a Shiny session.
+rel_filter_scope <- function(data, scope = "ALL") {
+  if (is.null(scope) || !length(scope) || identical(scope, "ALL")) return(data)
+  data[data$board_number %in% as.character(scope), , drop = FALSE]
+}
+
+rel_trend_points <- function(data, x_key, y_key = "result", selected = NULL) {
+  if (!all(c(x_key, y_key) %in% names(data))) return(data[FALSE, , drop = FALSE])
+  keep <- is.finite(data[[x_key]]) & is.finite(data[[y_key]])
+  if (!is.null(selected)) keep <- keep & selected
+  data[keep, , drop = FALSE]
+}
+
+rel_fit_line <- function(data, x_key, y_key = "result", selected = NULL) {
+  points <- rel_trend_points(data, x_key, y_key, selected)
+  if (nrow(points) < 5L || length(unique(points[[x_key]])) < 2L) {
+    return(NULL)
+  }
+  stats::lm(y ~ x, data = data.frame(
+    x = points[[x_key]],
+    y = points[[y_key]]
+  ))
+}
+
 rel_pick <- function(x, choices, fallback) {
   if (length(x) == 1L && x %in% choices) as.character(x) else fallback
 }
@@ -143,11 +168,15 @@ mod_relationships_ui <- function(id) {
         shiny::fluidRow(
           shiny::conditionalPanel(
             "input.tab !== 'time'", ns = id_for,
-            shiny::column(3, pick("year", "School year"))
+              shiny::column(2, pick("year", "School year"))
           ),
-          shiny::column(2, pick("grade", "Grade", names(rel_tests))),
-          shiny::column(3, pick("test", "Assessment", rel_tests[["3"]])),
-          shiny::column(4, pick("bg", "Group schools by", rel_bg))
+            shiny::column(2, pick("grade", "Grade", names(rel_tests))),
+            shiny::column(2, pick("test", "Assessment", rel_tests[["3"]])),
+            shiny::column(3, pick("bg", "Group schools by", rel_bg)),
+            shiny::conditionalPanel(
+              "input.tab === 'explore'", ns = id_for,
+              shiny::column(3, pick("scope", "Geographic scope"))
+            )
         )
       )
     ),
@@ -232,8 +261,16 @@ mod_relationships_ui <- function(id) {
         txt("axis_label"),
         
         shiny::fluidRow(
-          shiny::column(6, shiny::plotOutput(id_for("plot_a"), height = "325px")),
-          shiny::column(6, shiny::plotOutput(id_for("plot_b"), height = "325px"))
+          shiny::column(6, shiny::plotOutput(
+            id_for("plot_a"), height = "325px",
+            click = shiny::clickOpts(id_for("plot_a_click")),
+            hover = shiny::hoverOpts(id_for("plot_a_hover"), delay = 100, delayType = "debounce")
+          ), txt("plot_a_detail")),
+          shiny::column(6, shiny::plotOutput(
+            id_for("plot_b"), height = "325px",
+            click = shiny::clickOpts(id_for("plot_b_click")),
+            hover = shiny::hoverOpts(id_for("plot_b_hover"), delay = 100, delayType = "debounce")
+          ), txt("plot_b_detail"))
         ),
         
         tags$p(class = "r3-help",
@@ -276,7 +313,13 @@ mod_relationships_ui <- function(id) {
 mod_relationships_server <- function(id, app_state, atlas_data) {
   shiny::moduleServer(id, function(input, output, session) {
     
-    d <- as.data.frame(atlas_data$schools)
+    # Figure 3 is defined over elementary schools in the report. Keep the
+    # fallback for standalone fixtures that only provide `schools`.
+    d <- as.data.frame(if (!is.null(atlas_data$elementary)) {
+      atlas_data$elementary
+    } else {
+      atlas_data$schools
+    })
     metrics <- unique(c(unname(rel_bg), unname(unlist(rel_tests))))
     required <- c("year", "board_number", "board_name", "school_name", metrics)
     missing <- setdiff(required, names(d))
@@ -329,6 +372,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       set_choices("b", boards, rel_pick(ctx$board_b, others, others[1]))
       set_choices("year", years, rel_pick(app_state$year, years, tail(years, 1)))
       set_choices("region", c("All Ontario" = "ALL", boards), "ALL")
+      set_choices("scope", c("All Ontario" = "ALL", boards),
+                  rel_pick(ctx$scope, c("ALL", unname(boards)), "ALL"))
     }, once = TRUE)
     
     shiny::observeEvent(input$back, {
@@ -396,8 +441,9 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     assessed <- shiny::reactive({
       test_name()
       shiny::req(input$year)
-      keep <- d$year %in% input$year & is.finite(d[[input$test]])
-      z <- d[keep, , drop = FALSE]
+      z <- rel_filter_scope(d, input$scope)
+      keep <- z$year %in% input$year & is.finite(z[[input$test]])
+      z <- z[keep, , drop = FALSE]
       z$result <- z[[input$test]]
       z
     })
@@ -445,14 +491,20 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     })
     
     output$province_year <- shiny::renderText({
-      paste(sub("-", "–", shiny::req(input$year), fixed = TRUE), "· All reporting schools")
+      scope_label <- if (is.null(input$scope) || identical(input$scope, "ALL")) {
+        "All reporting schools"
+      } else {
+        paste(board_name(input$scope), "reporting schools")
+      }
+      paste(sub("-", "–", shiny::req(input$year), fixed = TRUE), "·", scope_label)
     })
     output$province_test <- shiny::renderText(test_name())
     output$province_median <- shiny::renderText(rel_pct(rel_med(assessed()$result)))
     output$province_medians <- shiny::renderTable({
       shiny::req(input$year)
       shiny::req(input$test)
-      rows <- d[d$year %in% input$year, , drop = FALSE]
+      rows <- rel_filter_scope(d, input$scope)
+      rows <- rows[rows$year %in% input$year, , drop = FALSE]
       do.call(rbind, lapply(names(rel_tests), function(g) {
         keys <- rel_tests[[g]]
         keys <- keys[keys != input$test]
@@ -479,8 +531,9 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       if (!length(x)) 100 else max(10, 10 * ceiling(max(x) / 10))
     }
     
-    scatter <- function(z, key, title, colour, xmax, trend = FALSE) {
-      z <- z[is.finite(z[[key]]), , drop = FALSE]
+    scatter <- function(z, key, title, colour, xmax, trend = FALSE,
+                        overall_trend = TRUE) {
+      z <- z[is.finite(z[[key]]) & is.finite(z$result), , drop = FALSE]
       if (!nrow(z)) return(rel_blank("No schools report both measures."))
       
       x <- z[[key]]
@@ -507,17 +560,28 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       graphics::points(x[keep], y[keep], pch = 21, cex = .78, col = colour,
                        bg = grDevices::adjustcolor(colour, alpha.f = .60))
       
-      if (trend && sum(keep) >= 5 && length(unique(x[keep])) > 1) {
-        fit <- stats::lm(y ~ x, data = data.frame(x = x[keep], y = y[keep]))
-        xx <- range(x[keep])
+      draw_fit <- function(which, col, lwd = 2, lty = 1) {
+        fit <- rel_fit_line(data.frame(x = x, y = y), "x", "y", which)
+        if (is.null(fit)) return(invisible(NULL))
+        xx <- range(x[which])
         yy <- stats::predict(fit, newdata = data.frame(x = xx))
-        graphics::lines(xx, yy, col = "#263D32", lwd = 2)
+        graphics::lines(xx, yy, col = col, lwd = lwd, lty = lty)
       }
+      if (isTRUE(overall_trend)) draw_fit(rep(TRUE, length(x)), "#263D32", 2)
+      if (isTRUE(trend)) draw_fit(keep, colour, 2, 2)
     }
     
     output$ontario_plot <- shiny::renderPlot({
       z <- cohort()
-      scatter(z, input$bg, paste(test_name(), "· Ontario ·", input$year),
+      n <- nrow(z)
+      scope_label <- if (identical(input$scope, "ALL") || is.null(input$scope)) {
+        "All Ontario"
+      } else {
+        board_name(input$scope)
+      }
+      scatter(z, input$bg,
+              paste0(test_name(), " · ", scope_label, " · ", input$year,
+                     " (", format(n, big.mark = ","), " schools)"),
               rel_green, x_limit(z[[input$bg]]), isTRUE(input$trend))
     }, res = 96)
     
@@ -757,11 +821,37 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       k <- input$axis
       one <- z[z$board_number %in% id, , drop = FALSE]
       
-      scatter(one, k, board_name(id), colour, x_limit(z[[k]]))
+      scatter(one, k,
+              paste0(board_name(id), " (", format(nrow(one), big.mark = ","),
+                     " schools)"),
+              colour, x_limit(z[[k]]), overall_trend = TRUE)
     }
     
     output$plot_a <- shiny::renderPlot(draw_board(input$a, rel_green), res = 96)
     output$plot_b <- shiny::renderPlot(draw_board(input$b, rel_rust), res = 96)
+
+    board_detail <- function(h, id) {
+      if (is.null(h) || is.null(h$x) || is.null(h$y)) return("")
+      z <- board_rows()
+      z <- z[z$board_number %in% id, , drop = FALSE]
+      if (!nrow(z)) return("")
+      z$hover_x <- z[[input$axis]]
+      near <- shiny::nearPoints(z, h, xvar = "hover_x", yvar = "result",
+                                threshold = 8, maxpoints = 1)
+      if (!nrow(near)) return("")
+      sprintf("%s · %s | %s: %.1f%% | %s: %.1f%%",
+              near$school_name[1], near$board_name[1],
+              rel_name(input$axis), near$hover_x[1], test_name(), near$result[1])
+    }
+
+    output$plot_a_detail <- shiny::renderText({
+      h <- if (!is.null(input$plot_a_click)) input$plot_a_click else input$plot_a_hover
+      board_detail(h, input$a)
+    })
+    output$plot_b_detail <- shiny::renderText({
+      h <- if (!is.null(input$plot_b_click)) input$plot_b_click else input$plot_b_hover
+      board_detail(h, input$b)
+    })
     
     
     # ---------------------- Gaps over time ----------------------
