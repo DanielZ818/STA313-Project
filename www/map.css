@@ -240,8 +240,8 @@ body:has(.atlas-topbar) .atlas-map-shell {
 /* Bootstrap 5 marks the chosen option with a checked radio just before its
  * label: fill that one dark teal. */
 .atlas-map-shell .atlas-map-colour-by .btn-group-vertical .btn-check:checked + .btn {
-  background-color: var(--atlas-school-a);
-  border-color: var(--atlas-school-a);
+  background-color: var(--atlas-ink-strong);
+  border-color: var(--atlas-ink-strong);
   color: #FFFFFF;
 }
 

@@ -8,6 +8,8 @@ The latest `main` includes the comparison tabs, comparison tables, history strip
 
 Automated test status at the review point: 89 tests passing.
 
+The communication redesign pass now addresses the major open items: semantic colour roles are separated, the map legend distinguishes cluster medians from individual values, the Relationships radar is replaced by an aligned dot plot, the app uses Find -> Compare -> Explore guidance, and key statistical terms and benchmark meanings are explained inline. Remaining work is visual smoke testing at the target viewport sizes and any refinements found during review.
+
 ## Technical defects
 
 ### 1. Unicode text can render as literal `<U+...>` strings
@@ -62,7 +64,7 @@ Automated test status at the review point: 89 tests passing.
 
 ## Communication, accessibility, and content refinements
 
-These items are intentionally deferred to the next iteration after the technical pass.
+This communication pass addressed the major items below. The descriptions remain as rationale and acceptance criteria for the implemented changes.
 
 ### 1. The Relationships view presents too many concepts at once
 
@@ -70,7 +72,7 @@ These items are intentionally deferred to the next iteration after the technical
 
 **Why it matters:** A parent may not know where to start or which control answers their question. Extra analysis only helps when its purpose is obvious.
 
-**Planned change:** Lead with one plain-language question and keep advanced options secondary. Explain how each advanced view answers a parent-relevant question.
+**Implemented change:** Lead with one plain-language question and keep advanced options secondary. Explain how each advanced view answers a parent-relevant question.
 
 **Rubric wording at risk:** “The visualization design provides rich analytical capabilities using various interactions to allow exploring and answering multiple analytical questions” and “The final product clearly addresses the needs of the target audience and accomplishes its communication and analytical goals.”
 
@@ -80,7 +82,7 @@ These items are intentionally deferred to the next iteration after the technical
 
 **Why it matters:** Users can misread a median as an average, interpret a cutoff as a ranking threshold, or treat an association as proof of causation.
 
-**Planned change:** Add short definitions beside the relevant result, including what a median means, how a highlighted range is formed, and why a trend line does not prove cause and effect.
+**Implemented change:** Add short definitions beside the relevant result, including what a median means, how a highlighted range is formed, and why a trend line does not prove cause and effect.
 
 **Rubric wording at risk:** “The final product is clear and effective in communication…” and “The final product clearly addresses the needs of the target audience…”
 
@@ -90,7 +92,7 @@ These items are intentionally deferred to the next iteration after the technical
 
 **Why it matters:** Hidden functionality can make an analytically rich app appear less capable.
 
-**Planned change:** Keep advanced controls collapsed when appropriate, but add a visible sentence describing what each section contains.
+**Implemented change:** Keep advanced controls collapsed when appropriate, but add a visible sentence describing what each section contains.
 
 **Rubric wording at risk:** “Each interaction meaningfully supports reader-driven analytical tasks” and “The final product is clear and effective in communication… self-contained and self-explanatory.”
 
@@ -100,17 +102,17 @@ These items are intentionally deferred to the next iteration after the technical
 
 **Why it matters:** A parent may not know whether to search, click, drag, compare, or open another view.
 
-**Planned change:** Add one action-oriented instruction to each view: search or zoom on the map, choose a comparison tab, drag a relationship range, or select a matcher row.
+**Implemented change:** Add one action-oriented instruction to each view: search or zoom on the map, choose a comparison tab, drag a relationship range, or select a matcher row.
 
 **Rubric wording at risk:** “The interactive visualization design as a whole is very clear and effective in communication…” and the self-contained/self-explanatory execution criterion.
 
 ### 5. Advanced Relationships features need explicit purpose
 
-**Issue:** Radar and time-comparison features go beyond the mock-up and may look like unnecessary additions if their purpose is not clear.
+**Issue:** Aligned board-indicator and time-comparison features go beyond the mock-up and may look like unnecessary additions if their purpose is not clear.
 
 **Why it matters:** The rubric rewards interactions that support analytical tasks, not interaction count by itself.
 
-**Planned change:** Connect each feature to a specific question or make it visually secondary.
+**Implemented change:** Connect each feature to a specific question or make it visually secondary.
 
 **Rubric wording at risk:** “Each interaction meaningfully supports reader-driven analytical tasks” and “The visualization utilizes creative and original visual elements that are appropriate for the domain and enhance overall effectiveness.”
 
@@ -120,7 +122,7 @@ These items are intentionally deferred to the next iteration after the technical
 
 **Why it matters:** It is contextual information, not a performance goal.
 
-**Planned change:** Rename it to “School A board median for context” and explain that it is the middle reported value among schools of the same level and year.
+**Implemented change:** Rename it to “School A board median for context” and explain that it is the middle reported value among schools of the same level and year.
 
 **Rubric wording at risk:** “The final product is clear and effective in communication…” and target-audience alignment.
 
@@ -130,6 +132,6 @@ These items are intentionally deferred to the next iteration after the technical
 
 **Why it matters:** Conflicting project documentation makes the submission look unfinished.
 
-**Planned change:** Update the README after the technical pass to describe the current completed flows.
+**Implemented change:** Update the README after the technical pass to describe the current completed flows.
 
 **Rubric relationship:** This supports polished, self-contained delivery, although it is not a separate rubric row.

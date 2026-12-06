@@ -27,6 +27,9 @@ test_that("Figure 3 supports the intended elementary grades only", {
   expect_identical(names(rel_tests), c("3", "6"))
   expect_identical(unname(rel_tests[["3"]]), c("pct_g3_reading", "pct_g3_writing", "pct_g3_math"))
   expect_identical(unname(rel_tests[["6"]]), c("pct_g6_reading", "pct_g6_writing", "pct_g6_math"))
+  expect_identical(rel_board_a, ATLAS_PALETTE$school_a)
+  expect_identical(rel_board_b, ATLAS_PALETTE$school_b)
+  expect_identical(rel_focus, ATLAS_PALETTE$focus)
 })
 
 test_that("relationship trend helper excludes missing coordinates and outcomes", {
@@ -118,6 +121,10 @@ test_that("relationships server applies scope and keeps shared year synchronized
       session$setInputs(scope = "ALL", year = "2024-2025")
       session$flushReact()
       expect_match(output$context, "Children in low-income households")
+
+      session$setInputs(tab = "boards", a = "B1", b = "B2")
+      session$flushReact()
+      expect_true(is.character(output$board_indicator_table))
     }
   )
 })

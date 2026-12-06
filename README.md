@@ -1,6 +1,6 @@
 # Ontario School Atlas
 
-The **Ontario School Atlas** is an R Shiny project for parents and guardians exploring Ontario schools in the context of their communities. Its map, school comparison, and relationship views connect reported background measures with school outcomes. The implementation follows `report.pdf` (Group: **Six Missing Values**, STA313); some views are still under development.
+The **Ontario School Atlas** is an R Shiny project for parents and guardians exploring Ontario schools in the context of their communities. Its Find, Compare, Matcher, and Explore views connect reported background measures with school outcomes. The implementation follows `report.pdf` (Group: **Six Missing Values**, STA313).
 
 ## Tech Stack And Why Chosen
 

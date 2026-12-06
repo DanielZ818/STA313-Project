@@ -36,8 +36,8 @@
 #   School year (`app_state$year`), and Geographic scope (3A) or Board A / B (3B).
 # - Scatterplots use `atlas_data$elementary`, `+ theme_atlas()`, semi-transparent
 #   dots (`alpha = 0.45`) with NO jitter, and an OLS summary line (`geom_smooth(method = "lm", se = FALSE)`).
-# - In Figure 3B (`Compare boards`), show Board A (teal `ATLAS_PALETTE$school_a`)
-#   and Board B (rust `ATLAS_PALETTE$school_b`) side by side with shared axes,
+# - In Figure 3B (`Compare boards`), show Board A (blue `ATLAS_PALETTE$school_a`)
+#   and Board B (orange `ATLAS_PALETTE$school_b`) side by side with shared axes,
 #   and include the footnote: "differences do not establish a board effect."
 # - Clickable school points (Marker 12) can use `ggiraph` or `plotly`.
 # ==============================================================================
@@ -63,8 +63,9 @@ rel_tests <- list(
   )
 )
 
-rel_green  <- "#206B62"
-rel_rust <- "#A94F2F"
+rel_board_a <- ATLAS_PALETTE$school_a
+rel_board_b <- ATLAS_PALETTE$school_b
+rel_focus <- ATLAS_PALETTE$focus
 
 rel_name <- function(key) {
   names(rel_bg)[match(key, unname(rel_bg))]
@@ -145,7 +146,8 @@ mod_relationships_ui <- function(id) {
     class = "atlas-view r3-view",
     
     shiny::actionButton(id_for("back"), "Back to comparison", class = "atlas-btn-ghost"),
-    tags$h2("School backgrounds and achievement"),
+    tags$div(class = "atlas-kicker", "STEP 3 / EXPLORE PATTERNS"),
+    tags$h2("Do schools serving similar communities report similar achievement?"),
     
     shiny::tabsetPanel(
       id = id_for("tab"), type = "pills",
@@ -158,7 +160,7 @@ mod_relationships_ui <- function(id) {
     box(
       tags$div(class = "r3-context", txt("context")),
       more(
-        "Change comparison",
+        "Change year, grade, assessment, or scope",
         shiny::fluidRow(
           shiny::conditionalPanel(
             "input.tab !== 'time'", ns = id_for,
@@ -196,7 +198,7 @@ mod_relationships_ui <- function(id) {
     shiny::conditionalPanel(
       "input.tab === 'explore'", ns = id_for,
       box(
-        tags$h3("How much do results vary among similar schools?"),
+        tags$h3("What does this relationship look like across Ontario?"),
         tags$div(class = "r3-benchmark",
           tags$div(answer("ontario_answer"), txt("benchmark")),
           tags$aside(class = "r3-province-card", `aria-label` = "Ontario medians",
@@ -218,7 +220,7 @@ mod_relationships_ui <- function(id) {
         ),
         
         tags$p(class = "r3-help",
-               "Each dot is one school. Green dots match your selection. Click a dot, or hover, for school details."),
+               "Each dot is one school. Purple dots match your selected range. Click a dot, or hover, for school details."),
         tags$div(
           class = "r3-selected-school",
           `aria-live` = "polite",
@@ -240,22 +242,21 @@ mod_relationships_ui <- function(id) {
           shiny::column(6, pick("b", "Board B"))
         ),
         
-        answer("radar_answer"),
+        answer("board_indicator_answer"),
         
         shiny::plotOutput(
-          id_for("radar"), height = "360px",
-          click = shiny::clickOpts(id_for("radar_click"))
+          id_for("board_indicator_plot"), height = "360px"
         ),
         
         tags$p(class = "r3-help",
-               "Farther from the centre means a higher percentage. Click a spoke or its label to explore that indicator below."),
+               "Each row uses the same 0-100% scale. The connector shows the difference between the two boards."),
         
         more("See exact percentages and school counts",
-             shiny::tableOutput(id_for("radar_table")))
+             shiny::tableOutput(id_for("board_indicator_table")))
       ),
       
       box(
-        tags$h3("Does the achievement gap change within your group?"),
+        tags$h3("Does the achievement pattern differ between these boards?"),
         answer("board_answer"),
         txt("axis_label"),
         
@@ -287,7 +288,7 @@ mod_relationships_ui <- function(id) {
     shiny::conditionalPanel(
       "input.tab === 'time'", ns = id_for,
       box(
-        tags$h3("Has the achievement gap changed?"),
+        tags$h3("Has the difference between groups changed over time?"),
         pick("region", "Compare schools in"),
         slider("cuts", "Choose the lower and higher cutoffs", c(5, 20)),
         txt("time_rule"),
@@ -447,7 +448,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       z
     })
     
-    # The group definition is independent of the axis clicked on the radar.
+    # The group definition is independent of the board comparison axis.
     cohort <- shiny::reactive({
       shiny::req(input$bg, input$band)
       z <- assessed()
@@ -581,7 +582,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       scatter(z, input$bg,
               paste0(test_name(), " | ", scope_label, " | ", fmt_year_short_ascii(input$year),
                      " (", format(n, big.mark = ","), " schools)"),
-              rel_green, x_limit(z[[input$bg]]), isTRUE(input$trend))
+              rel_focus, x_limit(z[[input$bg]]), isTRUE(input$trend))
     }, res = 96)
     
     output$school_detail <- shiny::renderText({
@@ -603,38 +604,34 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     })
     
     
-    # ---------------------- Figure 3B: radar ----------------------
+    # ---------------------- Figure 3B: aligned board indicators ----------------------
     
     pair <- shiny::reactive({
       shiny::req(input$a, input$b)
       c(input$a, input$b)
     })
     
-    # Clockwise: top, right, bottom, left.
-    radar_keys <- unname(rel_bg[1:4])
-    radar_labels <- c("Low-income\nhouseholds", "Parents without\ncredentials",
-                      "First language\nnot English", "Special education\nservices")
-    directions <- rbind(c(0, 1), c(1, 0), c(0, -1), c(-1, 0))
-    
-    radar_data <- shiny::reactive({
+    indicator_keys <- unname(rel_bg[1:4])
+
+    indicator_data <- shiny::reactive({
       ids <- pair()
       z <- cohort()
       z <- z[z$selected, , drop = FALSE]
-      do.call(rbind, lapply(radar_keys, function(k) {
+      do.call(rbind, lapply(indicator_keys, function(k) {
         a <- z[[k]][z$board_number %in% ids[1]]
         b <- z[[k]][z$board_number %in% ids[2]]
         data.frame(
-          key = k, A = rel_med(a), B = rel_med(b),
+          key = k, indicator = rel_name(k), A = rel_med(a), B = rel_med(b),
           nA = sum(is.finite(a)), nB = sum(is.finite(b))
         )
       }))
     })
     
-    output$radar_answer <- shiny::renderUI({
+    output$board_indicator_answer <- shiny::renderUI({
       ids <- pair()
       if (ids[1] == ids[2]) return(shiny::span("Choose two different boards."))
       
-      s <- radar_data()
+      s <- indicator_data()
       gap <- abs(s$A - s$B)
       if (!any(is.finite(gap))) {
         return(shiny::span("No indicator has five reporting schools in both boards."))
@@ -661,94 +658,44 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       )
     })
     
-    output$radar <- shiny::renderPlot({
+    output$board_indicator_plot <- shiny::renderPlot({
       ids <- pair()
       if (ids[1] == ids[2]) return(rel_blank("Choose two different boards."))
-      s <- radar_data()
+      s <- indicator_data()
       if (!any(is.finite(c(s$A, s$B)))) {
-        return(rel_blank("Not enough reporting schools to draw a profile."))
+        return(rel_blank("Not enough reporting schools to draw a board comparison."))
       }
-      
-      # One percentage scale for all four spokes and both boards.
-      # Actual percentages are printed on the rings; no invented scores.
-      max_value <- max(c(s$A, s$B), na.rm = TRUE)
-      limits <- c(20, 40, 60, 80, 100)
-      limit <- limits[which(limits >= max_value)[1]]
-      if (!is.finite(limit)) limit <- 100
-      
-      graphics::par(family = "sans", mar = c(.4, .4, .5, .4))
+      s$y <- rev(seq_len(nrow(s)))
+      graphics::par(family = "sans", mar = c(4.2, 11, 2.5, 1),
+                    mgp = c(2.4, .7, 0))
       graphics::plot(
-        NA_real_, NA_real_, type = "n", asp = 1,
-        xlim = c(-1.82, 1.82), ylim = c(-1.5, 1.5),
-        axes = FALSE, ann = FALSE, xaxs = "i", yaxs = "i"
+        NA_real_, NA_real_, type = "n", xlim = c(0, 100),
+        ylim = c(.5, nrow(s) + .5), axes = FALSE, xaxs = "i", yaxs = "i",
+        xlab = "Reported percentage", ylab = ""
       )
-      
-      for (r in seq(.25, 1, .25)) {
-        ring <- directions * r
-        graphics::polygon(ring, border = "#CEDAD2", col = NA)
-        graphics::text(.045, r, paste0(round(r * limit), "%"),
-                       adj = c(0, .4), cex = .68, col = "#5E7065")
-      }
-      graphics::segments(0, 0, directions[, 1], directions[, 2], col = "#CDD8D1")
-      
-      draw_profile <- function(values, colour, pch, lty) {
-        rad <- values / limit
-        xx <- directions[, 1] * rad
-        yy <- directions[, 2] * rad
-        ok <- is.finite(rad)
-        
-        # A missing indicator stays missing; never turn it into a zero.
-        if (all(ok)) {
-          graphics::polygon(xx, yy, border = NA,
-                            col = grDevices::adjustcolor(colour, alpha.f = .075))
-        }
-        for (i in 1:4) {
-          j <- if (i == 4) 1 else i + 1
-          if (ok[i] && ok[j]) {
-            graphics::segments(xx[i], yy[i], xx[j], yy[j],
-                               col = colour, lwd = 2, lty = lty)
-          }
-        }
-        graphics::points(xx[ok], yy[ok], pch = pch, col = colour, cex = 1.1)
-      }
-      
-      draw_profile(s$A, rel_green, 1, 1)
-      draw_profile(s$B, rel_rust, 18, 2)
-      
-      # Labels stay inside the plot coordinates so their clicks are detectable.
-      label_pos <- directions * 1.25
-      graphics::text(label_pos[, 1], label_pos[, 2], radar_labels,
-                     cex = .78, col = "#2B4034")
-      
+      x_ticks <- seq(0, 100, 25)
+      graphics::axis(1, at = x_ticks, labels = paste0(x_ticks, "%"), cex.axis = .8)
+      graphics::axis(2, at = s$y, labels = s$indicator, las = 1, cex.axis = .78,
+                     tick = FALSE)
+      graphics::abline(v = x_ticks, col = "#E1E8E3", lwd = .8)
+      ok <- is.finite(s$A) & is.finite(s$B)
+      graphics::segments(s$A[ok], s$y[ok], s$B[ok], s$y[ok],
+                         col = "#B9C8C0", lwd = 3)
+      graphics::points(s$A, s$y, pch = 16, col = rel_board_a, cex = 1.25)
+      graphics::points(s$B, s$y, pch = 18, col = rel_board_b, cex = 1.35)
       graphics::legend(
-        "bottomleft", legend = c("Board A", "Board B"),
-        col = c(rel_green, rel_rust), lty = c(1, 2), pch = c(1, 18),
-        lwd = 2, bty = "n", cex = .75
+        "top", legend = c(board_name(ids[1]), board_name(ids[2])),
+        col = c(rel_board_a, rel_board_b), pch = c(16, 18),
+        lwd = 2, bty = "n", horiz = TRUE, cex = .8
       )
     }, res = 96)
     
-    # Select a spoke by direction. Ignore the centre and clicks between spokes.
-    shiny::observeEvent(input$radar_click, {
-      h <- input$radar_click
-      if (is.null(h$x) || is.null(h$y) || identical(input$a, input$b)) return()
-      
-      pos <- c(h$x, h$y)
-      r <- sqrt(sum(pos^2))
-      if (!is.finite(r) || r < .15 || r > 1.52) return()
-      
-      alignment <- as.vector(directions %*% (pos / r))
-      i <- which.max(alignment)
-      if (alignment[i] >= cos(pi / 7)) {
-        shiny::updateSelectInput(session, "axis", selected = radar_keys[i])
-      }
-    })
-    
-    output$radar_table <- shiny::renderTable({
+    output$board_indicator_table <- shiny::renderTable({
       ids <- pair()
       if (ids[1] == ids[2]) return(NULL)
-      s <- radar_data()
+      s <- indicator_data()
       data.frame(
-        Indicator = rel_name(s$key),
+        Indicator = s$indicator,
         "A: median (%)" = s$A, "A: schools" = s$nA,
         "B: median (%)" = s$B, "B: schools" = s$nB,
         check.names = FALSE
@@ -826,8 +773,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
               colour, x_limit(z[[k]]), overall_trend = TRUE)
     }
     
-    output$plot_a <- shiny::renderPlot(draw_board(input$a, rel_green), res = 96)
-    output$plot_b <- shiny::renderPlot(draw_board(input$b, rel_rust), res = 96)
+    output$plot_a <- shiny::renderPlot(draw_board(input$a, rel_board_a), res = 96)
+    output$plot_b <- shiny::renderPlot(draw_board(input$b, rel_board_b), res = 96)
 
     board_detail <- function(h, id) {
       if (is.null(h) || is.null(h$x) || is.null(h$y)) return("")
@@ -937,10 +884,10 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       for (g in unique(seg[ok])) {
         use <- which(ok & seg == g)
         if (length(use) > 1) {
-          graphics::lines(x[use], s$Gap[use], col = rel_green, lwd = 2)
+          graphics::lines(x[use], s$Gap[use], col = rel_focus, lwd = 2)
         }
       }
-      graphics::points(x[ok], s$Gap[ok], pch = 16, col = rel_green, cex = 1.1)
+      graphics::points(x[ok], s$Gap[ok], pch = 16, col = rel_focus, cex = 1.1)
     }, res = 96)
     
     output$time_table <- shiny::renderTable({
@@ -956,9 +903,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         input$tab,
         explore = "The Ontario median includes all schools reporting the selected assessment.",
         boards = paste(
-          "Radar values are medians for highlighted schools reporting the assessment.",
-          "Each spoke uses its available records. All spokes use the same scale;",
-          "a larger shape is not a higher equity score.",
+          "Board indicator values are medians for highlighted schools reporting the assessment.",
+          "Every row uses the same 0-100% scale.",
           "The achievement comparison uses schools with the required grouping data."
         ),
         time = paste(

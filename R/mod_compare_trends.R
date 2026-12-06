@@ -59,7 +59,7 @@ compare_labels <- list(
   heading_strip = "Over time",
   trends_button = "Explore trends ->",
   trends_title = "Achievement over eight school years",
-  board_median = "Board median (same level and year)"
+  board_median = "School A board median for context"
 )
 
 compare_background <- c(
@@ -179,9 +179,10 @@ mod_compare_trends_ui <- function(id) {
     div(
       class = "d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
       div(
-        div(class = "atlas-kicker", "FIGURE 2A / ONTARIO SCHOOL ATLAS"),
+        div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
         h1(class = "atlas-title", compare_labels$page_title),
-        p(class = "atlas-subtitle", compare_labels$page_subtitle)
+        p(class = "atlas-subtitle", compare_labels$page_subtitle),
+        p(class = "atlas-next-step", "Choose a tab to compare backgrounds, achievement, or trends.")
       ),
       actionButton(ns("back_to_map"), "<- Back to map", class = "atlas-btn-ghost")
     ),
@@ -218,11 +219,11 @@ mod_compare_trends_ui <- function(id) {
           p(class = "atlas-subtitle mt-3", compare_labels$question_overview),
 
           h2(class = "h5 fw-bold mt-3", compare_labels$heading_bg_table),
-          p(class = "text-muted small", "Reported school indicators (%)"),
+          p(class = "text-muted small", "Reported school indicators (%). The board median is shown for context, not as a target."),
           reactableOutput(ns("background_table")),
 
           h2(class = "h5 fw-bold mt-4", compare_labels$heading_ach_table),
-          p(class = "text-muted small", "Students meeting the provincial standard (%)"),
+          p(class = "text-muted small", "Students meeting the provincial standard (%). Compare like grades and assessments."),
           reactableOutput(ns("achievement_table")),
           uiOutput(ns("gap_sentence")),
 
@@ -394,7 +395,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
             cell = function(value) fmt_pp_diff(value)
           ),
           board = colDef(
-            name = "School A board median",
+            name = compare_labels$board_median,
             align = "right",
             style = list(color = ATLAS_PALETTE$ink_muted),
             cell = function(value) fmt_pct(value)
