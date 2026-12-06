@@ -35,6 +35,13 @@
   min-width: 0;
 }
 
+.atlas-next-step {
+  margin: .35rem 0 0;
+  color: var(--atlas-ink-strong, #21413c);
+  font-size: .9rem;
+  font-weight: 600;
+}
+
 .modal-dialog {
   max-width: min(960px, calc(100vw - 2rem));
 }

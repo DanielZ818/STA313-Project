@@ -8,8 +8,9 @@
   --atlas-ink: #203F3B;
   --atlas-ink-strong: #21413C;
   --atlas-ink-muted: #536A64;
-  --atlas-school-a: #206B62;
-  --atlas-school-b: #A94F2F;
+  --atlas-school-a: #0072B2;
+  --atlas-school-b: #E69F00;
+  --atlas-focus: #CC79A7;
   --atlas-canvas: #F4F6F1;
   --atlas-surface: #FFFFFF;
   --atlas-surface-tint: #EDF3EE;
@@ -17,11 +18,11 @@
   --atlas-highlight: #E8F0EA;
   --atlas-border: #CFDAD2;
   --atlas-hairline: #DCE5DF;
-  --atlas-missing: #9FB1A8;
-  --atlas-bin-1: #ACC5BA;
-  --atlas-bin-2: #52877B;
-  --atlas-bin-3: #286D64;
-  --atlas-bin-4: #203F3B;
+  --atlas-missing: #A7AFB3;
+  --atlas-bin-1: #FDE725;
+  --atlas-bin-2: #5EC962;
+  --atlas-bin-3: #21918C;
+  --atlas-bin-4: #440154;
   --atlas-radius: 10px;
   --atlas-shadow: 0 2px 10px rgba(32, 63, 59, 0.06);
 }
@@ -96,7 +97,7 @@ html, body {
 }
 
 .atlas-nav-btn.btn.is-active {
-  background-color: var(--atlas-school-a);
+  background-color: var(--atlas-ink-strong);
   color: #FFFFFF;
 }
 

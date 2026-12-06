@@ -2,8 +2,8 @@
 
 ## Map
 
-- Action: Open the full app at 1200 x 768 and 1050 x 720. Scroll inside Explore schools and select each colour measure.
-  Expected: Explore schools and the map key are separated; both colour controls remain reachable and update the key and markers.
+- Action: Open the full app at 1200 x 768 and 1050 x 720. Use Find, scroll inside Explore schools, and select each colour measure.
+  Expected: The Find step and next-action instruction are visible; both colour controls remain reachable, and the key explains cluster medians in province view and individual values after zooming.
 - Action: Repeat at 1440 x 900, then search for a school and open each board, type, and level dropdown.
   Expected: The controls and dropdown choices remain usable, the key stays visible, and searching selects the school and opens its detail card.
 
@@ -17,18 +17,18 @@
 ## Compare and trends
 
 - Action: Open Compare, switch among Overview, Student background, and Achievement, then change the year and history-strip measure.
-  Expected: Tables, gap summaries, dot-pair charts, and the eight-year strip update; the selected year column is visibly highlighted and suppressed enrolment is shown as “Suppressed (SP)”.
+  Expected: The Compare step and next-action instruction are visible; tables, gap summaries, dot-pair charts, and the eight-year strip update; the selected year column is visibly highlighted and suppressed enrolment is shown as “Suppressed (SP)”.
 - Action: Open Explore trends, change grade and subject, and click each year marker including 2019–20 and 2020–21.
   Expected: The chart remains on a 0–100% axis, the selected-year readout updates, and carried-forward years use hollow markers with dashed connecting segments.
 
 ## Relationships
 
-- Action: Open Relationships, choose Explore Ontario, change Geographic scope between All Ontario and a board, and hover a scatterplot point.
-  Expected: The plot title updates its scope and school count, the overall trend line remains visible, and the hover text identifies the school and both percentages.
+- Action: Open Explore, choose Explore Ontario, change Geographic scope between All Ontario and a board, and hover a scatterplot point.
+  Expected: The Explore step and question-driven title are visible; the plot title updates its scope and school count, the overall trend line remains visible, and the hover text identifies the school and both percentages.
 - Action: Click an Ontario scatterplot point, then move the pointer away from the plot.
   Expected: The selected school's name, board, background percentage, and achievement percentage remain visible in the detail panel.
-- Action: Open Compare boards and hover points in each board panel.
-  Expected: Both panels use the same axes, show their own OLS line and school count, and display the hovered school's name, background percentage, and assessment percentage.
+- Action: Open Compare boards and inspect the aligned board-indicator dot plot, then hover points in each achievement panel.
+  Expected: The board-indicator plot uses one shared 0-100% scale with blue/orange Board A/B markers and connectors; both achievement panels use the same axes, show their own OLS line and school count, and display the hovered school's name, background percentage, and assessment percentage.
 
 ## Rendering and responsive checks
 

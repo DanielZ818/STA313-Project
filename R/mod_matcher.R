@@ -127,9 +127,10 @@ mod_matcher_ui <- function(id) {
     div(
       class = "atlas-matcher-header",
       div(
-        div(class = "atlas-kicker", "FIND A COMPARISON SCHOOL"),
+        div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
         h1(class = "atlas-title", "Find a similar school"),
-        uiOutput(ns("anchor_subtitle"))
+        uiOutput(ns("anchor_subtitle")),
+        p(class = "atlas-next-step", "Select a row to replace the comparison school.")
       ),
       actionButton(
         ns("back_overview"), "<- Back to overview",
@@ -143,7 +144,7 @@ mod_matcher_ui <- function(id) {
       h2(class = "h5 fw-bold", "What should be similar?"),
       p(
         class = "text-muted",
-        "Choose the background factors to use when finding matches."
+        "Choose which reported background factors should be similar. Matches use the same board, grade range, and school year."
       ),
       
       div(

@@ -399,9 +399,9 @@ map_is_zoomed_in <- function(zoom) {
 #' @return Character vector of two lines.
 map_key_note <- function(zoomed_in) {
   if (zoomed_in) {
-    c("One dot = one school", "Ring = selected school")
+    c("One dot = one school", "Colour = school's reported value")
   } else {
-    c("Number = schools in cluster", "Colour = median reported share")
+    c("Number = schools in cluster", "Colour = median of schools in this cluster")
   }
 }
 
@@ -434,7 +434,7 @@ map_nearest_city <- function(pts, lng, lat) {
 #' @param board_medians Output of map_board_medians().
 #' @param year Character school year, e.g. "2024-2025".
 #' @return Data frame with columns background, school, board (display text;
-#'   missing values shown as an en dash).
+#'   missing values shown as "No data").
 map_detail_table <- function(school, board_medians, year) {
   # Daniel's lookup helper; 0 rows if the board has no median that year.
   board <- get_board_median(board_medians, school$board_number, school$school_level, year)
@@ -490,7 +490,9 @@ map_cluster_icon_js <- function() {
 map_explore_ui <- function(ns) {
   div(
     class = "atlas-map-explore",
+    div(class = "atlas-kicker", "STEP 1 / FIND A SCHOOL"),
     h2(class = "atlas-map-explore-title", "Explore schools"),
+    p(class = "atlas-next-step", "Search for a school or zoom in to select one."),
     # Server-side search: the browser only receives the names that match what
     # the user types, not all ~4,900 schools at once. The server fills it in.
     # The wrapper classes below only exist so www/map.css can style the

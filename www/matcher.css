@@ -27,19 +27,19 @@
 }
 
 .atlas-matcher-factors .btn {
-  color: #203f3b;
+  color: var(--atlas-ink-strong, #21413c);
   background: #fff;
-  border: 1px solid #206b62;
+  border: 1px solid var(--atlas-school-a, #0072b2);
   white-space: normal;
 }
 
 .atlas-matcher-factors .btn.active {
   color: #fff;
-  background: #206b62;
+  background: var(--atlas-school-a, #0072b2);
 }
 
 .atlas-matcher-factors .btn:focus-visible {
-  outline: 3px solid #a94f2f;
+  outline: 3px solid var(--atlas-school-b, #e69f00);
   outline-offset: 2px;
 }
 

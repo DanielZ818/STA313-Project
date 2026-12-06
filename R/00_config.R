@@ -25,8 +25,10 @@ ATLAS_PALETTE <- list(
   ink          = "#203F3B",
   ink_strong   = "#21413C",
   ink_muted    = "#536A64",
-  school_a     = "#206B62", # Teal: School A (primary / map-selected)
-  school_b     = "#A94F2F", # Rust: School B (comparison)
+  # School identity colours: blue/orange remain stable across comparisons.
+  school_a     = "#0072B2", # Okabe-Ito blue: School A / Board A
+  school_b     = "#E69F00", # Okabe-Ito orange: School B / Board B
+  focus        = "#CC79A7", # Selected subgroup in Relationships
   canvas       = "#F4F6F1", # App background
   surface      = "#FFFFFF", # Cards & panels
   surface_tint = "#EDF3EE",
@@ -34,9 +36,9 @@ ATLAS_PALETTE <- list(
   highlight    = "#E8F0EA", # Active year column / selected row tint
   border       = "#CFDAD2",
   hairline     = "#DCE5DF",
-  missing      = "#9FB1A8",
-  # 4-bin sequential teal scale for Figure 1 (<5%, 5-10%, 10-20%, >=20%)
-  bins         = c("#ACC5BA", "#52877B", "#286D64", "#203F3B"),
+  missing      = "#A7AFB3",
+  # Viridis-like sequential scale for Figure 1
+  bins         = c("#FDE725", "#5EC962", "#21918C", "#440154"),
   # Map base colours
   map_ontario  = "#FAF8E9",
   map_neighbor = "#E0E7DC",

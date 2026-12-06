@@ -9,6 +9,7 @@ source(file.path(root_dir, "R/00_config.R"))
 source(file.path(root_dir, "R/01_data_loader.R"))
 source(file.path(root_dir, "R/03_utils_format.R"))
 source(file.path(root_dir, "R/mod_matcher.R"))
+source(file.path(root_dir, "R/mod_map.R"))
 
 atlas_data <- load_atlas_data(file.path(root_dir, "data"))
 
@@ -60,6 +61,14 @@ test_that("formatters and binner handle 0-1 scale, NA, and SP properly", {
   expect_equal(
     as.character(bins),
     c("Below 5%", "5 to under 10%", "10 to under 20%", "20% or more", "No reported value")
+  )
+  expect_equal(
+    map_key_note(FALSE),
+    c("Number = schools in cluster", "Colour = median of schools in this cluster")
+  )
+  expect_equal(
+    map_key_note(TRUE),
+    c("One dot = one school", "Colour = school's reported value")
   )
 })
 
