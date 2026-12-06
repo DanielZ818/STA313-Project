@@ -3,7 +3,7 @@
 ## Map
 
 - Action: Open the full app at 1200 x 768 and 1050 x 720. Use Find, scroll inside Explore schools, and select each colour measure.
-  Expected: The Find step and next-action instruction are visible; both colour controls remain reachable, and the key explains cluster medians in province view and individual values after zooming.
+  Expected: The Find step and next-action instruction are visible; both colour controls remain reachable, the key explains cluster medians in province view and individual values after zooming, and the timeline track stays behind each year marker.
 - Action: Repeat at 1440 x 900, then search for a school and open each board, type, and level dropdown.
   Expected: The controls and dropdown choices remain usable, the key stays visible, and searching selects the school and opens its detail card.
 
@@ -17,7 +17,7 @@
 ## Compare and trends
 
 - Action: Open Compare, switch among Overview, Student background, and Achievement, then change the year and history-strip measure.
-  Expected: The Compare step and next-action instruction are visible; tables, gap summaries, dot-pair charts, and the eight-year strip update; both dot-pair charts visibly define circle, diamond, and board-median tick marks; the selected year column is visibly highlighted and suppressed enrolment is shown as “Suppressed (SP)”.
+  Expected: The Compare step and next-action instruction are visible; tables, gap summaries, dot-pair charts, and the eight-year strip update; board-median table headers are fully visible; both dot-pair charts visibly define circle, diamond, and board-median tick marks; the selected year column is visibly highlighted and suppressed enrolment is shown as “Suppressed (SP)”.
 - Action: At 1050 x 720 and 1200 x 768, open Student background and Achievement from the top of Compare; inspect each chart's accessibility text in the browser accessibility tree.
   Expected: The chart and marker key are easy to reach without losing the selected-school context, and each chart has a meaningful description instead of the generic “Plot object” label.
 - Action: Open Explore trends, change grade and subject, and click each year marker including 2019–20 and 2020–21.

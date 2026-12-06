@@ -62,6 +62,9 @@ compare_labels <- list(
   board_median = "School A board median for context"
 )
 
+compare_table_board_median_name <- "School A board median"
+compare_table_board_median_min_width <- 200L
+
 compare_background <- c(
   "pct_low_income", "pct_no_credential", "pct_special_ed", "pct_gifted"
 )
@@ -403,8 +406,9 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
             cell = function(value) fmt_pp_diff(value)
           ),
           board = colDef(
-            name = compare_labels$board_median,
+            name = compare_table_board_median_name,
             align = "right",
+            minWidth = compare_table_board_median_min_width,
             style = list(color = ATLAS_PALETTE$ink_muted),
             cell = function(value) fmt_pct(value)
           )

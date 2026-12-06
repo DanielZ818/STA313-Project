@@ -68,6 +68,11 @@ test_that("both Step 2 dot-pair charts explain their marker shapes", {
   )
 })
 
+test_that("the board median table header fits its allocated column", {
+  expect_identical(compare_table_board_median_name, "School A board median")
+  expect_gte(compare_table_board_median_min_width, 200)
+})
+
 test_that("trend segments mark carried-forward assessment years as dashed", {
   rows <- tibble(
     year_index = rep(1:4, 2),
