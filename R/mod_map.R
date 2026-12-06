@@ -659,15 +659,18 @@ mod_map_ui <- function(id) {
   div(
     class = "atlas-view atlas-map-shell",
     leafletOutput(ns("map"), width = "100%", height = "100%"),
-    map_explore_ui(ns),
+    div(
+      class = "atlas-map-sidebar",
+      map_explore_ui(ns),
+      map_key_ui(
+        measure_label = textOutput(ns("key_measure"), inline = TRUE),
+        note = uiOutput(ns("key_note"))
+      )
+    ),
     # Top-right card: province view, or the detail card when a school is
     # selected. The server picks which one. aria-live = "polite" makes screen
     # readers announce the new content when it changes.
     uiOutput(ns("info_card"), `aria-live` = "polite"),
-    map_key_ui(
-      measure_label = textOutput(ns("key_measure"), inline = TRUE),
-      note = uiOutput(ns("key_note"))
-    ),
     map_timeline_ui(ns("year")),
     # Footnote for "Board¹" in the detail card (bottom left of the map)
     div(class = "atlas-map-footnote", textOutput(ns("footnote"), inline = TRUE)),
