@@ -1,6 +1,13 @@
 # Ontario School Atlas
 
-R Shiny implementation of the **Ontario School Atlas** designed in `report.pdf` (Group: **Six Missing Values**, STA313).
+The **Ontario School Atlas** is an R Shiny project for parents and guardians exploring Ontario schools in the context of their communities. Its map, school comparison, and relationship views connect reported background measures with school outcomes. The implementation follows `report.pdf` (Group: **Six Missing Values**, STA313); some views are still under development.
+
+## Tech Stack And Why Chosen
+
+- **R Shiny and bslib:** shared reactive state connects the views in one app.
+- **Leaflet:** clustered school markers support province and neighbourhood exploration.
+- **reactable:** sortable, searchable tables support choosing comparison schools.
+- **Precomputed RDS tables and testthat:** keep startup data preparation separate and check shared data contracts.
 
 ## Team Ownership
 

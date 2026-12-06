@@ -1,11 +1,661 @@
 /* ============================================================================
  * Figure 1 (Map View) Styles — Owned by Tanmay
  * Keep all rules scoped under .atlas-map-shell to avoid affecting other views.
+ * Colours come from the shared variables in www/base.css (--atlas-*); the few
+ * map-only values are defined once below as --atlas-map-* variables.
+ *
+ * Sections:
+ *   1. Map area and shared card look
+ *   2. Explore schools card (search, dropdowns, colour toggle)
+ *   3. Info card / detail card (top right)
+ *   4. Map key and footnote (bottom left)
+ *   5. School-year timeline (bottom centre)
+ *   6. Zoom button and breadcrumb
+ *   7. Things drawn on the map (cluster bubbles, selected-school label)
+ *   8. Accessibility helpers
  * ========================================================================== */
 
+
+/* ---------------------------------------------------------------------------
+ * 1. Map area and shared card look
+ * ------------------------------------------------------------------------- */
+
+/* The map fills the window below the app's top bar. The dev runner has no
+ * top bar, so the offset is only set when one is on the page. */
 .atlas-map-shell {
+  --atlas-map-top-offset: 0px;
+  /* Floating-card look, shared by every card on the map */
+  --atlas-map-card-radius: 16px;
+  --atlas-map-card-shadow: 0 6px 20px rgba(32, 63, 59, 0.14);
+  --atlas-map-card-padding: 1rem 1.25rem;
   position: relative;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  height: calc(100vh - var(--atlas-map-top-offset));
 }
 
-/* Add styles for floating left filter/legend panel, top-right info box,
- * selected school detail card, and bottom school-year timeline bar here. */
+/* Height of the top bar (.atlas-topbar in www/base.css), added up from its
+ * parts. Most sizes there are in rem, which grows with the browser's default
+ * font size, so a fixed px value fits only one setting (48px at the default
+ * 16px, but ~53px at "Large", which gave a page scrollbar). The tallest
+ * thing in the bar is a nav button:
+ *   button text  0.85rem x line-height 1.5   = 1.275rem
+ *   button padding  0.3rem top + bottom      = 0.6rem
+ *   button border   1px top + bottom         = 2px
+ *   bar padding     0.45rem top + bottom     = 0.9rem
+ *   bar bottom border                        = 1px
+ *   total = 2.775rem + 3px  (47.4px at 16px, 53px at 18px)
+ * If the top bar's sizes change in base.css, update this sum to match. */
+body:has(.atlas-topbar) .atlas-map-shell {
+  --atlas-map-top-offset: calc(2.775rem + 3px);
+}
+
+.atlas-map-shell .leaflet-container {
+  background: #E9ECE6;
+  font-family: inherit;
+}
+
+/* Every floating card: white, rounded, soft shadow, above the map */
+.atlas-map-shell .atlas-map-explore,
+.atlas-map-shell .atlas-map-info,
+.atlas-map-shell .atlas-map-key,
+.atlas-map-shell .atlas-map-timeline,
+.atlas-map-shell .atlas-map-breadcrumb {
+  position: absolute;
+  z-index: 1000;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-hairline);
+  border-radius: var(--atlas-map-card-radius);
+  box-shadow: var(--atlas-map-card-shadow);
+  padding: var(--atlas-map-card-padding);
+}
+
+/* Small uppercase teal labels ("PROVINCE VIEW", "SELECTED SCHOOL") */
+.atlas-map-shell .atlas-map-info-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--atlas-school-a);
+  margin-bottom: 0.5rem;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 2. Explore schools card (top left)
+ * ------------------------------------------------------------------------- */
+
+.atlas-map-shell .atlas-map-explore {
+  left: 1rem;
+  top: 1rem;
+  width: 260px;
+}
+
+/* Share the available height instead of letting independently anchored cards
+ * overlap. The controls scroll on short screens; the key stays visible. */
+.atlas-map-shell .atlas-map-sidebar {
+  position: absolute;
+  top: 1rem;
+  bottom: 1.75rem;
+  left: 1rem;
+  width: 260px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  pointer-events: none;
+}
+
+.atlas-map-shell .atlas-map-sidebar > .atlas-map-explore,
+.atlas-map-shell .atlas-map-sidebar > .atlas-map-key {
+  position: static;
+  pointer-events: auto;
+}
+
+.atlas-map-shell .atlas-map-sidebar > .atlas-map-explore {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.atlas-map-shell .atlas-map-sidebar > .atlas-map-key {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.atlas-map-shell .atlas-map-explore-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin: 0 0 0.75rem;
+}
+
+.atlas-map-shell .atlas-map-explore .form-group {
+  margin-bottom: 0;
+}
+
+/* Search box: a light filled field, no visible label */
+.atlas-map-shell .atlas-map-search .control-label {
+  /* "Visually hidden": off screen but still read by screen readers */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.atlas-map-shell .atlas-map-search .selectize-input {
+  background: var(--atlas-surface-tint);
+  border: 1px solid var(--atlas-border);
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 0.95rem;
+  padding: 0.5rem 0.7rem;
+}
+
+/* No dropdown arrow on the search box (it's a search, not a list) */
+.atlas-map-shell .atlas-map-search .selectize-control.single .selectize-input::after {
+  display: none;
+}
+
+/* Board / type / level: small label, then the value as bold text with an
+ * arrow, without a box around it (as in the mock-up). */
+.atlas-map-shell .atlas-map-filters .form-group {
+  margin-top: 0.9rem;
+}
+
+.atlas-map-shell .atlas-map-filters .control-label {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--atlas-ink);
+  margin-bottom: 0.1rem;
+}
+
+.atlas-map-shell .atlas-map-filters .selectize-control.single {
+  display: inline-block;   /* only as wide as the chosen value */
+  max-width: 100%;
+}
+
+.atlas-map-shell .atlas-map-filters .selectize-control.single .selectize-input {
+  display: inline-block;
+  width: auto;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  padding: 0.1rem 1.6rem 0.1rem 0;
+  background-position: right 0.2rem center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  cursor: pointer;
+}
+
+/* Keyboard focus stays visible even without a box */
+.atlas-map-shell .atlas-map-filters .selectize-input.focus {
+  outline: 2px solid var(--atlas-school-a);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The open list is at least as wide as the card, so long board names fit */
+.atlas-map-shell .atlas-map-filters .selectize-dropdown {
+  min-width: 218px;
+}
+
+/* Colour toggle: its own small card inside the explore card */
+.atlas-map-shell .atlas-map-colour-by {
+  margin-top: 1rem;
+  border: 1px solid var(--atlas-hairline);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(32, 63, 59, 0.10);
+  padding: 0.75rem 0.85rem 0.85rem;
+}
+
+.atlas-map-shell .atlas-map-colour-by .control-label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin-bottom: 0.5rem;
+}
+
+.atlas-map-shell .atlas-map-colour-by .btn-group-vertical {
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.atlas-map-shell .atlas-map-colour-by .btn-group-vertical .btn {
+  border-radius: 6px !important;   /* Bootstrap squares the inner corners otherwise */
+  background-color: var(--atlas-surface-tint);
+  border: 1px solid var(--atlas-border);
+  color: var(--atlas-ink-strong);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.45rem 0.5rem;
+}
+
+/* Bootstrap 5 marks the chosen option with a checked radio just before its
+ * label: fill that one dark teal. */
+.atlas-map-shell .atlas-map-colour-by .btn-group-vertical .btn-check:checked + .btn {
+  background-color: var(--atlas-school-a);
+  border-color: var(--atlas-school-a);
+  color: #FFFFFF;
+}
+
+.atlas-map-shell .atlas-map-colour-by .btn-group-vertical .btn-check:focus-visible + .btn {
+  outline: 2px solid var(--atlas-school-a);
+  outline-offset: 2px;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 3. Info card / detail card (top right)
+ * ------------------------------------------------------------------------- */
+
+.atlas-map-shell .atlas-map-info {
+  right: 1rem;
+  top: 1rem;
+  width: 300px;
+}
+
+.atlas-map-shell .atlas-map-info-count,
+.atlas-map-shell .atlas-map-info-hint {
+  font-size: 0.95rem;
+  color: var(--atlas-ink);
+}
+
+.atlas-map-shell .atlas-map-detail {
+  width: 330px;
+}
+
+.atlas-map-shell .atlas-map-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.atlas-map-shell .atlas-map-detail-close {
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--atlas-ink-strong);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 0.25rem;
+  margin: -0.2rem -0.35rem 0 0;
+}
+
+.atlas-map-shell .atlas-map-detail-close:hover,
+.atlas-map-shell .atlas-map-detail-close:focus-visible {
+  background: var(--atlas-surface-pill);
+}
+
+.atlas-map-shell .atlas-map-detail-name {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--atlas-ink-strong);
+  margin: 0 0 0.5rem;
+}
+
+.atlas-map-shell .atlas-map-detail-meta {
+  font-size: 0.92rem;
+  color: var(--atlas-ink);
+  margin-bottom: 0.3rem;
+}
+
+/* "175 students enrolled / 2024–25" on one line */
+.atlas-map-shell .atlas-map-detail-enrolment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+  color: var(--atlas-ink);
+  margin-bottom: 0.75rem;
+}
+
+.atlas-map-shell .atlas-map-detail-enrolment-year::before {
+  content: "/ ";
+}
+
+.atlas-map-shell .atlas-map-detail-table {
+  width: 100%;
+  font-size: 0.9rem;
+  border-collapse: collapse;
+  color: var(--atlas-ink);
+}
+
+.atlas-map-shell .atlas-map-detail-table th,
+.atlas-map-shell .atlas-map-detail-table td {
+  padding: 0.25rem 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+/* Header row in bold; the two number columns get a fixed width */
+.atlas-map-shell .atlas-map-detail-table thead th {
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  padding-bottom: 0.35rem;
+}
+
+.atlas-map-shell .atlas-map-detail-table th:not(:first-child),
+.atlas-map-shell .atlas-map-detail-table td {
+  width: 4.5rem;
+}
+
+/* "Compare with another school →" (full width, dark teal) */
+.atlas-map-shell .atlas-map-compare-btn {
+  display: block;
+  width: 100%;
+  margin-top: 0.85rem;
+  background: var(--atlas-school-a);
+  border: 1px solid var(--atlas-school-a);
+  border-radius: 4px;
+  color: #FFFFFF;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: left;
+  padding: 0.55rem 0.85rem;
+}
+
+.atlas-map-shell .atlas-map-compare-btn:hover,
+.atlas-map-shell .atlas-map-compare-btn:focus-visible {
+  background: var(--atlas-ink-strong);
+  border-color: var(--atlas-ink-strong);
+  color: #FFFFFF;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 4. Map key and footnote (bottom left)
+ * ------------------------------------------------------------------------- */
+
+.atlas-map-shell .atlas-map-key {
+  left: 1rem;
+  bottom: 1.75rem;
+  min-width: 210px;
+}
+
+.atlas-map-shell .atlas-map-key-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  margin: 0;
+}
+
+.atlas-map-shell .atlas-map-key-measure {
+  font-size: 0.82rem;
+  color: var(--atlas-ink-muted);
+  margin-bottom: 0.6rem;
+}
+
+.atlas-map-shell .atlas-map-key-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--atlas-ink);
+}
+
+.atlas-map-shell .atlas-map-key-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.3rem;
+}
+
+/* Swatches look like the dots: white outline plus a thin grey ring */
+.atlas-map-shell .atlas-map-key-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 0 1px #9AA39E;
+  flex-shrink: 0;
+}
+
+.atlas-map-shell .atlas-map-key-note {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--atlas-ink);
+  margin: 0.75rem 0 0;
+}
+
+.atlas-map-shell .atlas-map-footnote {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.3rem;
+  z-index: 1000;
+  font-size: 0.75rem;
+  color: var(--atlas-ink);
+  /* A soft white glow keeps the text readable over the map */
+  text-shadow: 0 0 3px #FFFFFF, 0 0 3px #FFFFFF;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 5. School-year timeline (bottom centre)
+ *    The slider is shinyWidgets::sliderTextInput (an "ion.rangeSlider"). We
+ *    restyle it into a thin line with one dot per year, the year labels
+ *    underneath, and the chosen year as a larger dark-teal dot.
+ * ------------------------------------------------------------------------- */
+
+.atlas-map-shell .atlas-map-timeline {
+  left: 50%;
+  bottom: 1.75rem;
+  transform: translateX(-50%);
+  /* Leave room for the key (left) and the zoom button (right) */
+  width: min(860px, calc(100% - 2 * (240px + 2rem)));
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.75rem 1.5rem 0.6rem;
+}
+
+.atlas-map-shell .atlas-map-timeline-text {
+  flex-shrink: 0;
+}
+
+.atlas-map-shell .atlas-map-timeline-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+}
+
+.atlas-map-shell .atlas-map-timeline-hint {
+  font-size: 0.85rem;
+  color: var(--atlas-ink);
+}
+
+.atlas-map-shell .atlas-map-timeline .form-group {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+/* Slider area: line at the top, labels underneath */
+.atlas-map-shell .atlas-map-timeline .irs--shiny.irs-with-grid {
+  height: 50px;
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-line,
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-bar {
+  top: 12px;
+  height: 3px;
+  border: none;
+  border-radius: 2px;
+  background: #B9C8C0;   /* the bar (start to chosen year) looks like the line */
+}
+
+/* The value bubble above the handle is not needed: the labels show the years */
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-single,
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-min,
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-max,
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid-pol.small {
+  display: none;
+}
+
+/* The grid holds one tick per year; we turn each tick into a dot on the line */
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid {
+  top: 0;
+  bottom: auto;
+  height: 50px;
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid-pol {
+  top: 8.5px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #4E8C7C;
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid-text {
+  top: 26px;
+  bottom: auto;
+  font-size: 0.82rem;
+  color: var(--atlas-ink);
+}
+
+/* The handle = the chosen year: a larger dark-teal dot */
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-handle {
+  top: 4.5px;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  background: var(--atlas-school-a);
+  box-shadow: 0 0 0 1px var(--atlas-school-a), 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-handle > i {
+  display: none;   /* the skin draws a small inner mark we don't want */
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-line:focus-visible {
+  outline: 2px solid var(--atlas-school-a);
+  outline-offset: 4px;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 6. Zoom button (bottom right) and place breadcrumb (top centre)
+ * ------------------------------------------------------------------------- */
+
+.atlas-map-shell .atlas-map-zoom-btn {
+  position: absolute;
+  right: 1rem;
+  bottom: 1.75rem;
+  z-index: 1000;
+  background: var(--atlas-school-a);
+  border: 1px solid var(--atlas-school-a);
+  border-radius: 6px;
+  box-shadow: var(--atlas-map-card-shadow);
+  color: #FFFFFF;
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 0.65rem 1.4rem;
+}
+
+.atlas-map-shell .atlas-map-zoom-btn:hover,
+.atlas-map-shell .atlas-map-zoom-btn:focus-visible {
+  background: var(--atlas-ink-strong);
+  border-color: var(--atlas-ink-strong);
+  color: #FFFFFF;
+}
+
+/* Leaflet's own +/- buttons move up so the zoom button fits below them */
+.atlas-map-shell .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+  margin-bottom: 5.25rem;
+  margin-right: 1rem;
+  border: 1px solid var(--atlas-hairline);
+  border-radius: 8px;
+  box-shadow: var(--atlas-map-card-shadow);
+}
+
+.atlas-map-shell .atlas-map-breadcrumb {
+  left: 50%;
+  top: 1rem;
+  transform: translateX(-50%);
+  padding: 0.6rem 1.75rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  white-space: nowrap;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 7. Things drawn on the map
+ * ------------------------------------------------------------------------- */
+
+/* Cluster icons (built in www/leaflet_clusters.js) */
+.atlas-map-shell .atlas-cluster-icon {
+  background: transparent;
+  border: none;
+}
+
+.atlas-map-shell .atlas-cluster-bubble {
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+/* Label next to the selected school's ring: bold text with a white halo,
+ * instead of Leaflet's default white tooltip box. */
+.atlas-map-shell .leaflet-tooltip.atlas-map-selected-label {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong);
+  text-shadow: 0 0 3px #FFFFFF, 0 0 3px #FFFFFF, 0 0 3px #FFFFFF;
+}
+
+.atlas-map-shell .leaflet-tooltip.atlas-map-selected-label::before {
+  display: none;   /* hide the tooltip's little arrow */
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 8. Accessibility helpers
+ * ------------------------------------------------------------------------- */
+
+/* Timeline label: the card title already says "School year", so the input's
+ * own label is hidden on screen but still read by screen readers. */
+.atlas-map-shell .atlas-map-timeline .control-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* "6 more schools have no coordinates…" line in the province card */
+.atlas-map-shell .atlas-map-info-note {
+  font-size: 0.85rem;
+  color: var(--atlas-ink-muted);
+  margin-top: 0.15rem;
+}
+
+/* A clear outline when the zoom, Compare and × buttons get keyboard focus */
+.atlas-map-shell .atlas-map-zoom-btn:focus-visible,
+.atlas-map-shell .atlas-map-compare-btn:focus-visible,
+.atlas-map-shell .atlas-map-detail-close:focus-visible {
+  outline: 2px solid var(--atlas-ink-strong);
+  outline-offset: 2px;
+}

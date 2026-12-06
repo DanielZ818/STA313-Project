@@ -1,51 +1,61 @@
 /* ============================================================================
  * Leaflet MarkerCluster Helper — Owned by Tanmay
  *
- * Usage in R/mod_map.R:
- *   leaflet::markerClusterOptions(
- *     iconCreateFunction = htmlwidgets::JS("window.atlasClusterIcon")
- *   )
- * Attach each marker's numeric 0-1 share via `options = markerOptions(...)`
- * or read child values inside `cluster.getAllChildMarkers()` to colour the
- * cluster circle by median share using the 4 report.pdf bins:
- *   < 5%   : #ACC5BA
- *   5-10%  : #52877B
- *   10-20% : #286D64
- *   >= 20% : #203F3B
- *   missing: #9FB1A8
+ * Cluster icons for Figure 1: each cluster is filled by the median share of
+ * its schools, using the same classes as the dots and the map key.
+ *
+ * R/mod_map.R calls atlasClusterIcon(cluster, classes) from the cluster
+ * options, passing the colour classes so the colours live only in R:
+ *   classes = { breaks: [0.05, 0.10, 0.20],
+ *               fills: [<4 bin colours>], missing: <grey> }
+ * Each marker carries its share (0-1, or null) as options.shareValue.
  * ========================================================================== */
 
-window.atlasClusterIcon = function (cluster) {
+function atlasMedian(values) {
+  var sorted = values.slice().sort(function (a, b) { return a - b; });
+  var mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+// Same rule as bin_background_share() in R: a value equal to a break goes
+// in the class above it.
+function atlasClassFill(value, classes) {
+  for (var i = 0; i < classes.breaks.length; i++) {
+    if (value < classes.breaks[i]) return classes.fills[i];
+  }
+  return classes.fills[classes.fills.length - 1];
+}
+
+// White text on dark fills, dark text on light ones.
+function atlasTextColour(hex) {
+  var r = parseInt(hex.substr(1, 2), 16);
+  var g = parseInt(hex.substr(3, 2), 16);
+  var b = parseInt(hex.substr(5, 2), 16);
+  var brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+  return brightness < 150 ? "#FFFFFF" : "#203F3B";
+}
+
+window.atlasClusterIcon = function (cluster, classes) {
   var markers = cluster.getAllChildMarkers();
-  var vals = [];
+  var values = [];
   for (var i = 0; i < markers.length; i++) {
-    var v = markers[i].options && markers[i].options.shareValue;
-    if (typeof v === "number" && !isNaN(v)) {
-      vals.push(v);
-    }
+    var v = markers[i].options.shareValue;
+    if (typeof v === "number" && !isNaN(v)) values.push(v);
   }
 
-  var bg = "#9FB1A8";
-  if (vals.length > 0) {
-    vals.sort(function (a, b) { return a - b; });
-    var mid = Math.floor(vals.length / 2);
-    var med = vals.length % 2 !== 0 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
-    if (med < 0.05) bg = "#ACC5BA";
-    else if (med < 0.10) bg = "#52877B";
-    else if (med < 0.20) bg = "#286D64";
-    else bg = "#203F3B";
-  }
-
-  var textColor = (bg === "#ACC5BA" || bg === "#9FB1A8") ? "#203F3B" : "#FFFFFF";
+  var fill = values.length > 0 ? atlasClassFill(atlasMedian(values), classes) : classes.missing;
   var count = cluster.getChildCount();
 
+  // Fixed size that grows a little per digit, so big clusters don't swamp the map.
+  var size = 24 + 5 * String(count).length;
+
   return L.divIcon({
-    html: '<div style="background:' + bg + ";color:" + textColor +
-      ';width:34px;height:34px;line-height:34px;border-radius:50%;' +
-      'text-align:center;font-weight:700;font-size:12px;' +
-      'border:2px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.2);">' +
+    html: '<div class="atlas-cluster-bubble" style="background-color:' + fill +
+      "; color:" + atlasTextColour(fill) +
+      // line-height is 4px smaller to allow for the 2px white border in map.css
+      "; width:" + size + "px; height:" + size + "px; line-height:" + (size - 4) + 'px;">' +
       count + "</div>",
     className: "atlas-cluster-icon",
-    iconSize: L.point(34, 34)
+    iconSize: L.point(size, size)
   });
 };
