@@ -583,7 +583,12 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
               paste0(test_name(), " | ", scope_label, " | ", fmt_year_short_ascii(input$year),
                      " (", format(n, big.mark = ","), " schools)"),
               rel_focus, x_limit(z[[input$bg]]), isTRUE(input$trend))
-    }, res = 96)
+    }, res = 96, alt = paste(
+      "Scatterplot of Ontario elementary schools, with background percentage on the",
+      "horizontal axis and the percent meeting the selected provincial standard on",
+      "the vertical axis. Each point is one school; highlighted points match the",
+      "selected background range."
+    ))
     
     output$school_detail <- shiny::renderText({
       h <- if (!is.null(input$ontario_click)) input$ontario_click else input$ontario_hover
@@ -688,7 +693,11 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         col = c(rel_board_a, rel_board_b), pch = c(16, 18),
         lwd = 2, bty = "n", horiz = TRUE, cex = .8
       )
-    }, res = 96)
+    }, res = 96, alt = paste(
+      "Aligned dot plot comparing two school board medians across student background",
+      "measures on a shared 0 to 100 percent scale. Circles are Board A, diamonds are",
+      "Board B, and connectors show the difference."
+    ))
     
     output$board_indicator_table <- shiny::renderTable({
       ids <- pair()
@@ -773,8 +782,22 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
               colour, x_limit(z[[k]]), overall_trend = TRUE)
     }
     
-    output$plot_a <- shiny::renderPlot(draw_board(input$a, rel_board_a), res = 96)
-    output$plot_b <- shiny::renderPlot(draw_board(input$b, rel_board_b), res = 96)
+    output$plot_a <- shiny::renderPlot(
+      draw_board(input$a, rel_board_a), res = 96,
+      alt = paste(
+        "Scatterplot of schools in Board A, with the selected background measure on",
+        "the horizontal axis and achievement percentage on the vertical axis. Each",
+        "point is one school; a line summarizes the overall association."
+      )
+    )
+    output$plot_b <- shiny::renderPlot(
+      draw_board(input$b, rel_board_b), res = 96,
+      alt = paste(
+        "Scatterplot of schools in Board B, with the selected background measure on",
+        "the horizontal axis and achievement percentage on the vertical axis. Each",
+        "point is one school; a line summarizes the overall association."
+      )
+    )
 
     board_detail <- function(h, id) {
       if (is.null(h) || is.null(h$x) || is.null(h$y)) return("")
@@ -888,7 +911,13 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         }
       }
       graphics::points(x[ok], s$Gap[ok], pch = 16, col = rel_focus, cex = 1.1)
-    }, res = 96)
+    }, res = 96, alt = paste(
+      "Line chart showing the annual median achievement gap between the selected",
+      "lower-share and higher-share school groups. The horizontal axis is school year",
+      "and the vertical axis is percentage-point difference; values below zero mean",
+      "the higher-share group had a lower median result. Schools may change groups",
+      "from year to year."
+    ))
     
     output$time_table <- shiny::renderTable({
       s <- gaps()

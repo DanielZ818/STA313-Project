@@ -174,10 +174,10 @@ mod_compare_trends_ui <- function(id) {
   ns <- NS(id)
 
   div(
-    class = "atlas-view",
+    class = "atlas-view atlas-compare-view",
 
     div(
-      class = "d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
+      class = "compare-page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
       div(
         div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
         h1(class = "atlas-title", compare_labels$page_title),
@@ -191,7 +191,7 @@ mod_compare_trends_ui <- function(id) {
     uiOutput(ns("school_cards")),
 
     div(
-      class = "d-flex flex-wrap justify-content-end align-items-center gap-2 my-3",
+      class = "compare-actions d-flex flex-wrap justify-content-end align-items-center gap-2 my-3",
       actionButton(ns("open_trends"), compare_labels$trends_button, class = "atlas-btn-primary"),
       actionButton(ns("open_relationships"), "Explore relationship ->", class = "atlas-btn-primary"),
       selectInput(
@@ -207,7 +207,7 @@ mod_compare_trends_ui <- function(id) {
     uiOutput(ns("status")),
 
     div(
-      class = "atlas-card",
+      class = "atlas-card compare-chart-card",
 
       tabsetPanel(
         id = ns("tab"),
@@ -245,7 +245,11 @@ mod_compare_trends_ui <- function(id) {
           value = "background",
           p(class = "atlas-subtitle mt-3", compare_labels$question_background),
           uiOutput(ns("bg_takeaway")),
-          plotOutput(ns("bg_dotpair"), height = "320px")
+          p(
+            class = "atlas-dotpair-key",
+            "Circle = School A; diamond = School B; vertical tick = School A board median."
+          ),
+          plotOutput(ns("bg_dotpair"), height = "300px")
         ),
 
         tabPanel(
@@ -260,7 +264,11 @@ mod_compare_trends_ui <- function(id) {
             inline = TRUE
           ),
           uiOutput(ns("ach_takeaway")),
-          plotOutput(ns("ach_dotpair"), height = "380px")
+          p(
+            class = "atlas-dotpair-key",
+            "Circle = School A; diamond = School B; vertical tick = School A board median."
+          ),
+          plotOutput(ns("ach_dotpair"), height = "330px")
         )
       ),
 
@@ -583,11 +591,20 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
 
     output$bg_dotpair <- renderPlot({
       dotpair_plot(compare_background)
-    }, res = 96)
+    }, res = 96, alt = paste(
+      "Dot plot comparing four student background percentages for two schools.",
+      "The horizontal axis is percent. Circles show School A, diamonds show School B,",
+      "and vertical ticks show School A's board median."
+    ))
 
     output$ach_dotpair <- renderPlot({
       dotpair_plot(achievement_shown())
-    }, res = 96)
+    }, res = 96, alt = paste(
+      "Dot plot comparing student achievement percentages for School A and School B",
+      "across the selected grades and subjects. The horizontal axis is percent of",
+      "students meeting the provincial standard. Circles show School A, diamonds show",
+      "School B, and vertical ticks show School A's board median."
+    ))
 
     trend_year <- reactiveVal(ATLAS_DEFAULT_YEAR)
 
@@ -730,7 +747,12 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
           y = "Students meeting the provincial standard"
         ) +
         theme_atlas()
-    }, res = 96)
+    }, res = 96, alt = paste(
+      "Line chart comparing School A and School B achievement results over eight school years.",
+      "The horizontal axis is school year and the vertical axis is percent of students",
+      "meeting the provincial standard. Hollow markers and dashed segments indicate",
+      "results carried forward from a year without a new provincial test."
+    ))
 
     output$trend_readout <- renderUI({
       rows <- trend_data()

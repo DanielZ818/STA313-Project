@@ -42,6 +42,60 @@
   font-weight: 600;
 }
 
+.atlas-dotpair-key {
+  margin: .45rem 0 .1rem;
+  color: var(--atlas-ink-muted, #536a64);
+  font-size: .82rem;
+}
+
+@media (min-width: 761px) and (max-height: 800px) {
+  .atlas-view.atlas-compare-view {
+    padding-top: .65rem;
+    padding-bottom: 1rem;
+  }
+
+  .atlas-view.atlas-compare-view .compare-page-header {
+    margin-bottom: .5rem !important;
+  }
+
+  .atlas-view.atlas-compare-view .atlas-title {
+    font-size: 1.4rem;
+  }
+
+  .atlas-view.atlas-compare-view .atlas-subtitle {
+    font-size: .88rem;
+  }
+
+  .atlas-view.atlas-compare-view .atlas-next-step {
+    margin-top: .15rem;
+  }
+
+  .atlas-view.atlas-compare-view .atlas-school-card {
+    padding: .65rem .85rem;
+  }
+
+  .atlas-view.atlas-compare-view .atlas-school-card .h5 {
+    font-size: 1rem;
+  }
+
+  .atlas-view.atlas-compare-view .compare-actions {
+    margin-block: .45rem !important;
+  }
+
+  .atlas-view.atlas-compare-view .compare-chart-card {
+    padding: .8rem 1rem;
+  }
+
+  .atlas-view.atlas-compare-view .compare-chart-card .atlas-subtitle.mt-3 {
+    margin-top: .5rem !important;
+  }
+
+  .atlas-view.atlas-compare-view .atlas-dotpair-key {
+    margin-top: .25rem;
+    font-size: .78rem;
+  }
+}
+
 .modal-dialog {
   max-width: min(960px, calc(100vw - 2rem));
 }

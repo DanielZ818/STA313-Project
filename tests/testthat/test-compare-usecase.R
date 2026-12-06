@@ -51,6 +51,23 @@ test_that("comparison strip preserves suppressed enrolment status", {
   expect_equal(compare_strip_text(c(.1, NA), measure = "pct_low_income"), c("10%", "No data"))
 })
 
+test_that("both Step 2 dot-pair charts explain their marker shapes", {
+  ui <- as.character(mod_compare_trends_ui("compare"))
+
+  expect_equal(
+    length(regmatches(ui, gregexpr("Circle = School A", ui, fixed = TRUE))[[1]]),
+    2L
+  )
+  expect_equal(
+    length(regmatches(ui, gregexpr("diamond = School B", ui, fixed = TRUE))[[1]]),
+    2L
+  )
+  expect_equal(
+    length(regmatches(ui, gregexpr("vertical tick = School A board median", ui, fixed = TRUE))[[1]]),
+    2L
+  )
+})
+
 test_that("trend segments mark carried-forward assessment years as dashed", {
   rows <- tibble(
     year_index = rep(1:4, 2),
