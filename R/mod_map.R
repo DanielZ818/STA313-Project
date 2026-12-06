@@ -692,7 +692,13 @@ mod_map_server <- function(id, app_state, atlas_data) {
     output$map <- renderLeaflet({
       # zoomSnap = 0.25 lets fitBounds() fill the window with Ontario instead
       # of rounding down to a whole zoom level.
-      map <- leaflet(options = leafletOptions(minZoom = 4, zoomSnap = 0.25)) |>
+      map <- leaflet(options = leafletOptions(
+        minZoom = 4,
+        zoomSnap = 0.25,
+        # Canvas avoids creating one SVG/DOM node per school in the province
+        # view. Cluster bubbles remain ordinary HTML div icons.
+        preferCanvas = TRUE
+      )) |>
         # Panes stack the layers: base tiles, then the Ontario shape, then the
         # place-name labels on top so the shape doesn't hide them.
         addMapPane("ontario_outline", zIndex = 300) |>
@@ -746,8 +752,12 @@ mod_map_server <- function(id, app_state, atlas_data) {
 
     # The timeline and app_state$year follow each other. Each side only
     # updates the other when the value actually differs, so they can't loop.
-    observeEvent(input$year, {
-      year <- map_year_from_label(input$year)
+    # Dragging the timeline can emit several intermediate values. Wait for a
+    # brief pause before changing shared state so Leaflet does not rebuild all
+    # school markers for every step of a fast drag.
+    year_input <- debounce(reactive(input$year), millis = 150)
+    observeEvent(year_input(), {
+      year <- map_year_from_label(year_input())
       # Ignore a label we don't recognise rather than setting the year to NA.
       if (is.na(year)) return()
       if (!identical(year, app_state$year)) {
@@ -895,8 +905,13 @@ mod_map_server <- function(id, app_state, atlas_data) {
     # filters). Refilled whenever the year or filters change. If the selected
     # school is no longer on the map (filtered out, or not open that year),
     # the selection is cleared.
+    search_choices <- reactive({
+      map_search_choices(year_points())
+    })
+
     observe({
       pts <- year_points()
+      choices <- search_choices()
       current <- isolate(selected_id())
       if (!is.null(current) && !(current %in% pts$id)) {
         selected_id(NULL)
@@ -904,7 +919,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       }
       updateSelectizeInput(
         session, "search",
-        choices = map_search_choices(pts),
+        choices = choices,
         selected = if (is.null(current)) character(0) else current,
         server = TRUE
       )
@@ -925,7 +940,8 @@ mod_map_server <- function(id, app_state, atlas_data) {
       # of NULL or character(0) is empty, and `if` would stop with an error.
       if (is.null(id) || length(id) == 0 || !nzchar(id) || !is_new_choice) return()
 
-      school <- year_points()[year_points()$id == id, ]
+      pts <- year_points()
+      school <- pts[pts$id == id, ]
       if (nrow(school) == 0) return()
 
       selected_id(id)
@@ -953,7 +969,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       # label, so its name appears in the box.
       updateSelectizeInput(
         session, "search",
-        choices = map_search_choices(year_points()),
+        choices = search_choices(),
         selected = id,
         server = TRUE
       )
@@ -1137,6 +1153,9 @@ mod_map_server <- function(id, app_state, atlas_data) {
             maxClusterRadius = 40,
             spiderfyOnMaxZoom = FALSE,
             showCoverageOnHover = FALSE,
+            animate = FALSE,
+            animateAddingMarkers = FALSE,
+            removeOutsideVisibleBounds = TRUE,
             chunkedLoading = TRUE
           )
         )
