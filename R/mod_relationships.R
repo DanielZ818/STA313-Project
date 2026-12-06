@@ -77,7 +77,7 @@ rel_med <- function(x) {
 }
 
 rel_pct <- function(x) {
-  ifelse(is.finite(x), sprintf("%.1f%%", x), "—")
+  ifelse(is.finite(x), sprintf("%.1f%%", x), "No data")
 }
 
 # Pure helpers keep Figure 3's data contract explicit and make scope/trend
@@ -144,7 +144,7 @@ mod_relationships_ui <- function(id) {
   tags$div(
     class = "atlas-view r3-view",
     
-    shiny::actionButton(id_for("back"), "← Back"),
+    shiny::actionButton(id_for("back"), "Back to comparison", class = "atlas-btn-ghost"),
     tags$h2("School backgrounds and achievement"),
     
     shiny::tabsetPanel(
@@ -212,15 +212,20 @@ mod_relationships_ui <- function(id) {
 
         shiny::plotOutput(
           id_for("ontario_plot"), height = "400px",
+          click = shiny::clickOpts(id_for("ontario_click")),
           hover = shiny::hoverOpts(id_for("ontario_hover"),
                                    delay = 100, delayType = "debounce")
         ),
         
         tags$p(class = "r3-help",
-               "Each dot is one school. Green dots match your selection. Hover for school details."),
-        txt("school_detail"),
+               "Each dot is one school. Green dots match your selection. Click a dot, or hover, for school details."),
+        tags$div(
+          class = "r3-selected-school",
+          `aria-live` = "polite",
+          txt("school_detail")
+        ),
         shiny::checkboxInput(id_for("trend"), "Show trend for highlighted schools", FALSE),
-        shiny::actionButton(id_for("go_boards"), "Compare this group across boards →")
+        shiny::actionButton(id_for("go_boards"), "Compare this group across boards", class = "atlas-btn-primary")
       )
     ),
     
@@ -413,7 +418,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     output$context <- shiny::renderText({
       shiny::req(input$tab, input$bg)
       period <- if (input$tab == "time") "All available years" else shiny::req(input$year)
-      paste(period, test_name(), rel_name(input$bg), sep = " · ")
+      paste(period, test_name(), rel_name(input$bg), sep = " | ")
     })
     
     second_key <- shiny::reactive({
@@ -423,11 +428,11 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     
     output$group_label <- shiny::renderText({
       shiny::req(input$bg, input$band)
-      s <- sprintf("%s: %g–%g%%", rel_name(input$bg), input$band[1], input$band[2])
+      s <- sprintf("%s: %g-%g%%", rel_name(input$bg), input$band[1], input$band[2])
       if (second_key() != "none") {
         shiny::req(input$band2)
         s <- paste0(s, "; ", rel_name(second_key()), ": ",
-                    input$band2[1], "–", input$band2[2], "%")
+                    input$band2[1], "-", input$band2[2], "%")
       }
       paste("Highlighted group:", s)
     })
@@ -490,7 +495,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       } else {
         paste(board_name(input$scope), "reporting schools")
       }
-      paste(sub("-", "–", shiny::req(input$year), fixed = TRUE), "·", scope_label)
+      paste(fmt_year_short_ascii(shiny::req(input$year)), "|", scope_label)
     })
     output$province_test <- shiny::renderText(test_name())
     output$province_median <- shiny::renderText(rel_pct(rel_med(assessed()$result)))
@@ -574,13 +579,13 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         board_name(input$scope)
       }
       scatter(z, input$bg,
-              paste0(test_name(), " · ", scope_label, " · ", input$year,
+              paste0(test_name(), " | ", scope_label, " | ", fmt_year_short_ascii(input$year),
                      " (", format(n, big.mark = ","), " schools)"),
               rel_green, x_limit(z[[input$bg]]), isTRUE(input$trend))
     }, res = 96)
     
     output$school_detail <- shiny::renderText({
-      h <- input$ontario_hover
+      h <- if (!is.null(input$ontario_click)) input$ontario_click else input$ontario_hover
       if (is.null(h)) return("")
       z <- cohort()
       if (!nrow(z)) return("")
@@ -591,7 +596,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       )
       if (!nrow(near)) return("")
       
-      sprintf("%s · %s | %s: %.1f%% | %s: %.1f%%",
+      sprintf("%s | %s | %s: %.1f%% | %s: %.1f%%",
               near$school_name[1], near$board_name[1],
               rel_name(input$bg), near$hover_x[1],
               test_name(), near$result[1])
@@ -748,7 +753,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         "B: median (%)" = s$B, "B: schools" = s$nB,
         check.names = FALSE
       )
-    }, digits = 1, na = "—", rownames = FALSE)
+    }, digits = 1, na = "No data", rownames = FALSE)
     
     
     # ---------------------- Board achievement comparison ----------------------
@@ -800,11 +805,11 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       names(s) <- c("Group", "A: schools", "A: median (%)", "B: schools",
                     "B: median (%)", "A minus B (points)")
       s
-    }, digits = 1, na = "—", rownames = FALSE)
+    }, digits = 1, na = "No data", rownames = FALSE)
     
     output$axis_label <- shiny::renderText({
       shiny::req(input$axis)
-      paste("Horizontal axis:", rel_name(input$axis), "· Outcome:", test_name())
+      paste("Horizontal axis:", rel_name(input$axis), "| Outcome:", test_name())
     })
     
     draw_board <- function(id, colour) {
@@ -833,7 +838,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       near <- shiny::nearPoints(z, h, xvar = "hover_x", yvar = "result",
                                 threshold = 8, maxpoints = 1)
       if (!nrow(near)) return("")
-      sprintf("%s · %s | %s: %.1f%% | %s: %.1f%%",
+      sprintf("%s | %s | %s: %.1f%% | %s: %.1f%%",
               near$school_name[1], near$board_name[1],
               rel_name(input$axis), near$hover_x[1], test_name(), near$result[1])
     }
@@ -852,7 +857,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     
     output$time_rule <- shiny::renderText({
       shiny::req(input$cuts, input$bg)
-      sprintf("%s: lower group ≤ %g%%; higher group ≥ %g%%.",
+      sprintf("%s: lower group <= %g%%; higher group >= %g%%.",
               rel_name(input$bg), input$cuts[1], input$cuts[2])
     })
     
@@ -922,7 +927,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         main = test_name(), cex.main = .95, bty = "l",
         ylim = yrange + c(-pad, pad)
       )
-      graphics::axis(1, at = x, labels = gsub("-(20)", "–", s$Year), cex.axis = .78)
+      graphics::axis(1, at = x, labels = fmt_year_short_ascii(s$Year), cex.axis = .78)
       graphics::abline(h = 0, col = "#86958C", lty = 2)
       
       # Keep missing assessment years and the income-source break visible.
@@ -943,7 +948,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       names(s) <- c("Year", "Lower: schools", "Higher: schools",
                     "Lower median (%)", "Higher median (%)", "Gap (points)")
       s
-    }, digits = 1, na = "—", rownames = FALSE)
+    }, digits = 1, na = "No data", rownames = FALSE)
     
     output$note <- shiny::renderText({
       shiny::req(input$tab)
@@ -957,8 +962,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
           "The achievement comparison uses schools with the required grouping data."
         ),
         time = paste(
-          "The series skips 2019–20 and 2020–21.",
-          "Low-income trends are split at the 2022–23 source change."
+          "The series skips 2019-20 and 2020-21.",
+          "Low-income trends are split at the 2022-23 source change."
         )
       )
       paste("Each school counts once. Group summaries require five reporting schools.",

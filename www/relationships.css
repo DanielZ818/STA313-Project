@@ -31,6 +31,19 @@
 .r3-view .r3-inside { padding-top:7px; }
 .r3-view .r3-help { color:#516158; font-size:14px; }
 .r3-view .r3-context { color:#304E40; margin-bottom:3px; }
+.r3-view .r3-selected-school {
+  min-height: 2.25rem;
+  margin: .45rem 0 .75rem;
+  padding: .55rem .75rem;
+  border: 1px solid var(--atlas-border, #cfdad2);
+  border-radius: 8px;
+  background: var(--atlas-surface-tint, #edf3ee);
+  color: var(--atlas-ink-strong, #21413c);
+  font-size: .92rem;
+}
+.r3-view .r3-selected-school:empty {
+  display: none;
+}
 @media(max-width:700px) {
   .r3-view { padding:8px; }
   .r3-view .r3-box { padding:12px; }
@@ -64,4 +77,16 @@
   background-image: none;
   padding-inline-end: 1.8rem;
   font-weight: 400;
+}
+
+/* Keep plot details and controls usable when the page is narrower than a
+ * desktop monitor. The plot can shrink; its detail text must remain visible. */
+@media (max-width: 900px) {
+  .r3-view .r3-benchmark > div,
+  .r3-view .r3-province-card {
+    flex-basis: 100%;
+  }
+  .r3-view .r3-province-card {
+    overflow-x: auto;
+  }
 }

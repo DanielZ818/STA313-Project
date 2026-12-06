@@ -432,9 +432,24 @@ body:has(.atlas-topbar) .atlas-map-shell {
   bottom: 0.3rem;
   z-index: 1000;
   font-size: 0.75rem;
+  line-height: 1.25;
+  max-width: calc(100% - 2rem);
+  padding-right: 0.25rem;
   color: var(--atlas-ink);
   /* A soft white glow keeps the text readable over the map */
   text-shadow: 0 0 3px #FFFFFF, 0 0 3px #FFFFFF;
+}
+
+@media (max-width: 1100px) {
+  .atlas-map-shell .atlas-map-footnote {
+    font-size: 0.7rem;
+    bottom: 0.45rem;
+  }
+
+  .atlas-map-shell .atlas-map-zoom-btn {
+    font-size: 0.9rem;
+    padding: 0.55rem 0.9rem;
+  }
 }
 
 

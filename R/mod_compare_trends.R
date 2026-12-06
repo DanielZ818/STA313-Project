@@ -57,7 +57,7 @@ compare_labels <- list(
   heading_bg_table = "Student background and support services",
   heading_ach_table = "Academic achievement by grade and subject",
   heading_strip = "Over time",
-  trends_button = "Explore trends \u2192",
+  trends_button = "Explore trends ->",
   trends_title = "Achievement over eight school years",
   board_median = "Board median (same level and year)"
 )
@@ -123,12 +123,12 @@ compare_year_headers <- function(selected_year, measure) {
   headers <- fmt_year_short(ATLAS_YEARS)
   selected_spot <- match(as.character(selected_year), ATLAS_YEARS)
   if (length(selected_spot) == 1L && !is.na(selected_spot)) {
-    headers[selected_spot] <- paste0("\u25B6 ", headers[selected_spot])
+    headers[selected_spot] <- paste0("> ", headers[selected_spot])
   }
 
   if (identical(measure, "pct_low_income")) {
     break_spot <- match("2022-2023", ATLAS_YEARS)
-    headers[break_spot] <- paste0(headers[break_spot], " \u2020")
+    headers[break_spot] <- paste0(headers[break_spot], " *")
   }
 
   headers
@@ -183,7 +183,7 @@ mod_compare_trends_ui <- function(id) {
         h1(class = "atlas-title", compare_labels$page_title),
         p(class = "atlas-subtitle", compare_labels$page_subtitle)
       ),
-      actionButton(ns("back_to_map"), "\u2190 Back to map", class = "atlas-btn-ghost")
+      actionButton(ns("back_to_map"), "<- Back to map", class = "atlas-btn-ghost")
     ),
 
     # Side-by-side A / B header cards
@@ -192,7 +192,7 @@ mod_compare_trends_ui <- function(id) {
     div(
       class = "d-flex flex-wrap justify-content-end align-items-center gap-2 my-3",
       actionButton(ns("open_trends"), compare_labels$trends_button, class = "atlas-btn-primary"),
-      actionButton(ns("open_relationships"), "Explore relationship \u2192", class = "atlas-btn-primary"),
+      actionButton(ns("open_relationships"), "Explore relationship ->", class = "atlas-btn-primary"),
       selectInput(
         ns("year"),
         label = NULL,
@@ -265,7 +265,7 @@ mod_compare_trends_ui <- function(id) {
 
       p(
         class = "atlas-footnote mt-3 mb-0",
-        "pp = percentage points. \u2022 Compare like grades and assessments; unavailable results appear as \"No data.\""
+        "pp = percentage points. | Compare like grades and assessments; unavailable results appear as \"No data.\""
       )
     )
   )
@@ -389,7 +389,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
             cell = function(value) fmt_pct(value)
           ),
           diff = colDef(
-            name = "B \u2212 A",
+            name = "B - A",
             align = "right",
             cell = function(value) fmt_pp_diff(value)
           ),
@@ -496,14 +496,14 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       if (input$strip_measure == "pct_low_income") {
         return(p(
           class = "atlas-footnote mt-2",
-          "\u2020 The low-income data source changed in 2022\u201323, so earlier years are not directly comparable."
+          "* The low-income data source changed in 2022-23, so earlier years are not directly comparable."
         ))
       }
 
       if (input$strip_measure %in% compare_achievement) {
         return(p(
           class = "atlas-footnote mt-2",
-          "2019\u201320 and 2020\u201321 repeat the 2018\u201319 results (no new provincial tests)."
+          "2019-20 and 2020-21 repeat the 2018-19 results (no new provincial tests)."
         ))
       }
 
@@ -570,8 +570,8 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         scale_x_continuous(limits = c(0, NA), labels = function(x) paste0(x, "%")) +
         labs(
           subtitle = paste0(
-            "\u25CF A: ", school_a_row()$school_name,
-            "     \u25C6 B: ", school_b_row()$school_name,
+            "A: ", school_a_row()$school_name,
+            "     B: ", school_b_row()$school_name,
             "     | ", compare_labels$board_median
           ),
           x = "Percent of students",
@@ -621,7 +621,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         p(
           class = "atlas-footnote",
           "Click a year on the chart to see both values. Hollow markers and dashed lines: ",
-          "2019\u201320 and 2020\u201321 had no new provincial tests, so they repeat 2018\u201319."
+          "2019-20 and 2020-21 had no new provincial tests, so they repeat 2018-19."
         )
       ))
     })
@@ -753,11 +753,11 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         class = "mt-2",
         strong(paste0("Selected year ", fmt_year_short(trend_year()), ": ")),
         span(style = paste0("color:", ATLAS_PALETTE$school_a), paste("A", a_text)),
-        " \u2022 ",
+        " | ",
         span(style = paste0("color:", ATLAS_PALETTE$school_b), paste("B", b_text)),
-        " \u2022 ",
-        paste("Difference (B \u2212 A):", diff_text),
-        " \u2022 ",
+        " | ",
+        paste("Difference (B - A):", diff_text),
+        " | ",
         paste("Board median:", board_text)
       )
     })
@@ -770,8 +770,8 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         name <- if (nrow(rec) == 1L) rec$school_name else "Select a school"
         meta <- if (nrow(rec) == 1L) {
           paste0(
-            rec$board_name, " \u00B7 ", rec$school_type, " \u00B7 Grades: ",
-            rec$grade_range, " \u00B7 ", fmt_enrolment(rec$enrolment, rec$enrolment_status), " students"
+            rec$board_name, " | ", rec$school_type, " | Grades: ",
+            rec$grade_range, " | ", fmt_enrolment(rec$enrolment, rec$enrolment_status), " students"
           )
         } else {
           paste("No record for", fmt_year_short(app_state$year))
@@ -786,7 +786,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
               h2(class = "h5 fw-bold mb-1", name),
               div(class = "text-muted small", meta)
             ),
-            actionButton(ns(btn_id), "Change \u2304", class = "atlas-btn-ghost btn-sm")
+            actionButton(ns(btn_id), "Change", class = "atlas-btn-ghost btn-sm")
           )
         )
       }

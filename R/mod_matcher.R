@@ -132,7 +132,7 @@ mod_matcher_ui <- function(id) {
         uiOutput(ns("anchor_subtitle"))
       ),
       actionButton(
-        ns("back_overview"), "← Back to overview",
+        ns("back_overview"), "<- Back to overview",
         class = "atlas-btn-ghost"
       )
     ),
@@ -170,7 +170,7 @@ mod_matcher_ui <- function(id) {
         uiOutput(ns("selection_summary")),
         actionButton(
           ns("confirm_match"),
-          "Compare selected school →",
+          "Compare selected school ->",
           class = "atlas-btn-primary"
         )
       ),
@@ -306,9 +306,9 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
         class = "atlas-subtitle",
         paste0(
           "Reference: ", ref$school_name,
-          " · ", ref$board_name,
-          " · Grades ", ref$grade_range,
-          " · ", fmt_year_short(app_state$year)
+          " | ", ref$board_name,
+          " | Grades ", ref$grade_range,
+          " | ", fmt_year_short(app_state$year)
         )
       )
     })
@@ -343,7 +343,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
         paste0(
           n, " eligible ",
           if (n == 1) "school" else "schools",
-          " · Same board, grade range and year.",
+          " | Same board, grade range and year.",
           " Select a row, then click Compare."
         )
       )
@@ -469,7 +469,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
       p(
         strong("Selected: "),
         name,
-        paste0(" · Replace School ", app_state$change_target)
+        paste0(" | Replace School ", app_state$change_target)
       )
     })
     

@@ -55,6 +55,19 @@ fmt_year_short <- function(year) {
   ifelse(is.na(mapped), as.character(year), mapped)
 }
 
+#' Format a school year for plain-text outputs that must remain ASCII-safe.
+#'
+#' RenderText outputs are consumed by browsers and screen readers. Keeping the
+#' separator ASCII avoids exposing R's Unicode code-point fallback (for example
+#' `<U+2013>`) when the runtime locale is not UTF-8.
+#'
+#' @param year Character vector such as "2024-2025".
+#' @return Character vector such as "2024-25".
+fmt_year_short_ascii <- function(year) {
+  year <- as.character(year)
+  sub("^(\\d{4})-\\d{2}(\\d{2})$", "\\1-\\2", year)
+}
+
 #' Fetch a single school's row for a given school_number and year
 #'
 #' @param schools Data frame (e.g. `atlas_data$schools`).

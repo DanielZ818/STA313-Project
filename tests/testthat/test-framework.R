@@ -50,6 +50,7 @@ test_that("formatters and binner handle 0-1 scale, NA, and SP properly", {
   expect_equal(fmt_pct(c(0.15, NA, 0)), c("15%", "No data", "0%"))
   expect_equal(fmt_pp_diff(c(-0.10, 0.05, 0, NA)), c("-10 pp", "+5 pp", "0 pp", "No data"))
   expect_equal(fmt_pp_diff(0.0167, digits = 1L, signed = FALSE), "1.7 pp")
+  expect_equal(fmt_year_short_ascii(c("2024-2025", "2019-2020")), c("2024-25", "2019-20"))
   expect_equal(
     fmt_enrolment(c(175, NA, NA), c("reported", "suppressed", "unavailable")),
     c("175", "Suppressed (SP)", "No data")

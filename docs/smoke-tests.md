@@ -25,5 +25,12 @@
 
 - Action: Open Relationships, choose Explore Ontario, change Geographic scope between All Ontario and a board, and hover a scatterplot point.
   Expected: The plot title updates its scope and school count, the overall trend line remains visible, and the hover text identifies the school and both percentages.
+- Action: Click an Ontario scatterplot point, then move the pointer away from the plot.
+  Expected: The selected school's name, board, background percentage, and achievement percentage remain visible in the detail panel.
 - Action: Open Compare boards and hover points in each board panel.
   Expected: Both panels use the same axes, show their own OLS line and school count, and display the hovered school's name, background percentage, and assessment percentage.
+
+## Rendering and responsive checks
+
+- Action: Inspect map, compare, matcher, and relationship text at 1050 x 720 and 1200 x 768.
+  Expected: No `<U+...>` placeholders appear; cards, tables, footnotes, buttons, and modal contents remain readable and reachable.

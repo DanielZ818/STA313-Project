@@ -39,9 +39,9 @@
 #   map and app_state can't update each other in a loop.
 #
 # INPUTS (all inside the module; Shiny adds the "map-" prefix)
-# - search:          school id picked in the "Search school…" box
+# - search:          school id picked in the "Search school..." box
 # - board, school_type, school_level, colour_by:  the explore-card controls
-# - year:            timeline label, e.g. "2024–25"
+# - year:            timeline label, e.g. "2024-25"
 # - map_zoom, map_center, map_bounds, map_marker_click:  sent by Leaflet
 # - clear_selection, compare, zoom_to_explore, back_to_ontario:  buttons
 #
@@ -50,12 +50,12 @@
 # - info_card:    province card (school count) or the selected school's card
 # - key_measure, key_note:  the map key's measure name and zoom-aware lines
 # - breadcrumb:   city near the map centre (zoomed in only)
-# - zoom_button:  "+ Zoom to Explore Schools" or "− Back to Ontario"
-# - footnote:     "¹ Board median…" line with the year
+# - zoom_button:  "+ Zoom to Explore Schools" or "Back to Ontario"
+# - footnote:     "1 Board median..." line with the year
 #
 # MISSING DATA (shown as missing, never as 0)
 # - Shares that weren't reported: grey dots, "No reported value" in the key,
-#   "–" in the detail table. Clusters with no reported values are grey.
+#   "-" in the detail table. Clusters with no reported values are grey.
 # - Enrolment suppressed ("SP") or unavailable: "Enrolment not reported".
 # - Schools without coordinates can't be drawn. They are left out of the map
 #   and the count (which says "with coordinates"); the info card adds a line
@@ -71,7 +71,7 @@
 #   on the timeline, and the search box selects a school without the mouse.
 #   Clicking dots needs a mouse, so search is the keyboard route.
 # - The info card is an aria-live region, so screen readers announce the
-#   selected school. The × button has an aria-label.
+#   selected school. The X button has an aria-label.
 #
 # DATA WE USE (passed in as `atlas_data`; never read the CSV here)
 # - `atlas_data$schools`: one row per school per year (39,072 rows).
@@ -347,7 +347,7 @@ map_no_coords_text <- function(n_missing) {
 }
 
 
-#' Choices for the "Search school…" box
+#' Choices for the "Search school..." box
 #'
 #' Many school names repeat (in 2024-25, 496 names are shared), so the shown
 #' text adds the board and city. A few schools are split into an elementary
@@ -355,8 +355,8 @@ map_no_coords_text <- function(n_missing) {
 #' the level is added too, so every option reads differently.
 #'
 #' @param pts Data frame from map_points() (the schools currently on the map).
-#' @return Named character vector: names = "School name (Board · City)" or
-#'   "School name (Board · City · Level)", values = 6-character school ids.
+#' @return Named character vector: names = "School name (Board | City)" or
+#'   "School name (Board | City | Level)", values = 6-character school ids.
 #'   Sorted by school name.
 map_search_choices <- function(pts) {
   # No schools match the filters: an empty list. (Without this, paste0()
@@ -368,13 +368,13 @@ map_search_choices <- function(pts) {
   details <- ifelse(
     is.na(pts$city),
     pts$board_name,
-    paste(pts$board_name, pts$city, sep = " · ")   # · = "·"
+    paste(pts$board_name, pts$city, sep = " | ")
   )
 
   # Labels that would appear more than once get the school level added.
   label <- paste(pts$name, details)
   repeated <- label %in% label[duplicated(label)]
-  details[repeated] <- paste(details[repeated], pts$school_level[repeated], sep = " · ")
+  details[repeated] <- paste(details[repeated], pts$school_level[repeated], sep = " | ")
 
   setNames(pts$id, paste0(pts$name, " (", details, ")"))
 }
@@ -446,13 +446,13 @@ map_detail_table <- function(school, board_medians, year) {
 
   data.frame(
     background = unname(MAP_MEASURES),   # "Low-income share", "Parents: no credential"
-    school = fmt_pct(c(school$low_income, school$no_credential), na_label = "–"),
-    board  = fmt_pct(board_values, na_label = "–")   # – = "–"
+    school = fmt_pct(c(school$low_income, school$no_credential), na_label = "No data"),
+    board  = fmt_pct(board_values, na_label = "No data")
   )
 }
 
 
-#' Turn a timeline label back into a data year ("2024–25" -> "2024-2025")
+#' Turn a timeline label back into a data year ("2024-25" -> "2024-2025")
 #'
 #' @param label Character display label from ATLAS_YEAR_LABELS.
 #' @return Character year as stored in the data (NA if not recognised).
@@ -502,7 +502,7 @@ map_explore_ui <- function(ns) {
       selectizeInput(
         ns("search"), "Search school",
         choices = NULL,
-        options = list(placeholder = "Search school…")  # … = "…"
+        options = list(placeholder = "Search school...")  # ... = "..."
       )
     ),
     div(
@@ -593,7 +593,7 @@ map_detail_card <- function(ns, school, table, year) {
       class = "atlas-map-detail-header",
       div(class = "atlas-map-info-label", "Selected school"),
       actionButton(
-        ns("clear_selection"), "×",   # × = "×"
+        ns("clear_selection"), "X",   # X clears the selection; aria-label gives the full meaning
         class = "atlas-map-detail-close",
         `aria-label` = "Clear selected school"   # read out by screen readers
       )
@@ -601,7 +601,7 @@ map_detail_card <- function(ns, school, table, year) {
     h2(class = "atlas-map-detail-name", school$name),
     div(
       class = "atlas-map-detail-meta",
-      paste(school$board_name, school$school_type, school$school_level, sep = " · ")
+      paste(school$board_name, school$school_type, school$school_level, sep = " | ")
     ),
     div(
       class = "atlas-map-detail-enrolment",
@@ -619,7 +619,7 @@ map_detail_card <- function(ns, school, table, year) {
     ),
     # Hands the school to Figure 2A (see input$compare in the server)
     actionButton(
-      ns("compare"), "Compare with another school →",   # → = "→"
+      ns("compare"), "Compare with another school",   # -> = "->"
       class = "atlas-map-compare-btn"
     )
   )
@@ -627,7 +627,7 @@ map_detail_card <- function(ns, school, table, year) {
 
 #' School-year timeline card (bottom centre)
 #'
-#' The slider shows display labels ("2024–25"); the server converts them back
+#' The slider shows display labels ("2024-25"); the server converts them back
 #' to data years with map_year_from_label().
 map_timeline_ui <- function(id) {
   div(
@@ -672,11 +672,11 @@ mod_map_ui <- function(id) {
     # readers announce the new content when it changes.
     uiOutput(ns("info_card"), `aria-live` = "polite"),
     map_timeline_ui(ns("year")),
-    # Footnote for "Board¹" in the detail card (bottom left of the map)
+    # Footnote for "Board1" in the detail card (bottom left of the map)
     div(class = "atlas-map-footnote", textOutput(ns("footnote"), inline = TRUE)),
     # These two change with the zoom, so the server builds them:
     uiOutput(ns("breadcrumb")),   # place name, top centre (zoomed in only)
-    uiOutput(ns("zoom_button"))   # "+ Zoom to Explore Schools" / "− Back to Ontario"
+    uiOutput(ns("zoom_button"))   # "+ Zoom to Explore Schools" / "Back to Ontario"
   )
 }
 
@@ -882,7 +882,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
     board_medians <- map_board_medians(atlas_data)
 
     # The selected school's 6-character id (NULL = none selected). Set by the
-    # search box and by clicking a dot; cleared by the × button or filters.
+    # search box and by clicking a dot; cleared by the Clear button or filters.
     selected_id <- reactiveVal(NULL)
 
     # The selected school's row from map_points() (0 rows if none).
@@ -935,7 +935,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
     # last_search is reset and picking the same school again still works.
     }, ignoreInit = TRUE, ignoreNULL = FALSE)
 
-    # --- Selection: click a dot, ring + label, detail card, × to clear -------
+    # --- Selection: click a dot, ring + label, detail card, Clear to clear -------
 
     # Clicking a dot selects it. Dots carry layerId = school id, so the click
     # tells us which school. The map doesn't move.
@@ -959,7 +959,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       )
     })
 
-    # × button: clear the selection and empty the search box.
+    # Clear button: clear the selection and empty the search box.
     observeEvent(input$clear_selection, {
       selected_id(NULL)
       last_search <<- ""
@@ -990,7 +990,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
         )
     })
 
-    # "Compare with another school →": hand the selected school to Figure 2A.
+    # "Compare with another school": hand the selected school to Figure 2A.
     # Daniel's open_compare_for_school() (R/02_state.R) sets
     # app_state$school_a_id to the 6-character id, picks the best-matched
     # school as B when the matcher is loaded, and calls navigate_to("compare").
@@ -1018,8 +1018,8 @@ mod_map_server <- function(id, app_state, atlas_data) {
 
     output$footnote <- renderText({
       paste0(
-        "¹ Board median: same level and year. • Ontario school records, ",
-        fmt_year_short(app_state$year), "."
+        "Board median: same level and year. | Ontario school records, ",
+        fmt_year_short_ascii(app_state$year), "."
       )
     })
 
@@ -1042,7 +1042,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
     # Only one button shows at a time.
     output$zoom_button <- renderUI({
       if (zoomed_in()) {
-        actionButton(session$ns("back_to_ontario"), "− Back to Ontario",  # − = "−"
+        actionButton(session$ns("back_to_ontario"), "Back to Ontario",  # - = "-"
                      class = "atlas-map-zoom-btn")
       } else {
         actionButton(session$ns("zoom_to_explore"), "+ Zoom to Explore Schools",
@@ -1070,7 +1070,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
       }
     })
 
-    # "− Back to Ontario": back to the province view.
+    # "Back to Ontario": back to the province view.
     observeEvent(input$back_to_ontario, {
       leafletProxy("map") |>
         flyToBounds(

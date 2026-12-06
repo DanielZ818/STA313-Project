@@ -35,12 +35,12 @@ test_that("comparison rows and largest gap preserve report semantics", {
 test_that("comparison headers flag the selected year and source break", {
   headers <- compare_year_headers("2022-2023", "pct_low_income")
   expect_match(headers[[6]], "2022")
-  expect_match(headers[[6]], "\u2020")
+  expect_match(headers[[6]], "\\*")
   expect_match(headers[[8]], "2024")
 
   enrolment_headers <- compare_year_headers("2024-2025", "enrolment")
-  expect_false(any(grepl("\u2020", enrolment_headers, fixed = TRUE)))
-  expect_match(enrolment_headers[[8]], "\u25B6")
+  expect_false(any(grepl("*", enrolment_headers, fixed = TRUE)))
+  expect_match(enrolment_headers[[8]], ">")
 })
 
 test_that("comparison strip preserves suppressed enrolment status", {
