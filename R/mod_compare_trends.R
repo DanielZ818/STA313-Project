@@ -45,20 +45,143 @@
 #   segments labelled "no new test". Flag `is_low_income_break` (2022-23).
 # ==============================================================================
 
+compare_labels <- list(
+  page_title = "Compare two schools",
+  page_subtitle = "Compare student backgrounds first, then test results.",
+  tab_overview = "Overview",
+  tab_background = "Student background",
+  tab_achievement = "Achievement",
+  question_overview = "How do these two schools compare at a glance?",
+  question_background = "Who does each school serve?",
+  question_achievement = "How do their results compare, given who they serve?",
+  heading_bg_table = "Student background and support services",
+  heading_ach_table = "Academic achievement by grade and subject",
+  heading_strip = "Over time",
+  trends_button = "Explore trends \u2192",
+  trends_title = "Achievement over eight school years",
+  board_median = "Board median (same level and year)"
+)
+
+compare_background <- c(
+  "pct_low_income", "pct_no_credential", "pct_special_ed", "pct_gifted"
+)
+
+compare_achievement <- c(
+  "pct_g3_reading", "pct_g3_writing", "pct_g3_math",
+  "pct_g6_reading", "pct_g6_writing", "pct_g6_math"
+)
+
+compare_strip_choices <- c(
+  "Enrolment" = "enrolment",
+  "Low-income share" = "pct_low_income",
+  "Parents without a credential" = "pct_no_credential",
+  "Special education" = "pct_special_ed",
+  "Gifted" = "pct_gifted",
+  "Grade 3 Reading" = "pct_g3_reading",
+  "Grade 3 Writing" = "pct_g3_writing",
+  "Grade 3 Mathematics" = "pct_g3_math",
+  "Grade 6 Reading" = "pct_g6_reading",
+  "Grade 6 Writing" = "pct_g6_writing",
+  "Grade 6 Mathematics" = "pct_g6_math"
+)
+
+compare_rows_for_records <- function(record_a, record_b, measures) {
+  if (nrow(record_a) != 1L || nrow(record_b) != 1L) {
+    return(data.frame(
+      measure = unname(ATLAS_MEASURE_LABELS[measures]),
+      a = NA_real_, b = NA_real_, diff = NA_real_
+    ))
+  }
+
+  a_values <- as.numeric(unlist(record_a[1, measures], use.names = FALSE))
+  b_values <- as.numeric(unlist(record_b[1, measures], use.names = FALSE))
+
+  data.frame(
+    measure = unname(ATLAS_MEASURE_LABELS[measures]),
+    a = a_values,
+    b = b_values,
+    diff = b_values - a_values
+  )
+}
+
+compare_largest_gap <- function(rows, threshold = 0.005) {
+  gaps <- abs(rows$diff)
+  if (!length(gaps) || all(is.na(gaps))) return(NULL)
+
+  index <- which.max(gaps)
+  if (is.na(gaps[index]) || gaps[index] < threshold) return(NULL)
+
+  list(
+    index = index,
+    measure = rows$measure[[index]],
+    gap = gaps[[index]],
+    direction = if (rows$diff[[index]] > 0) "higher at School B" else "higher at School A"
+  )
+}
+
+compare_year_headers <- function(selected_year, measure) {
+  headers <- fmt_year_short(ATLAS_YEARS)
+  selected_spot <- match(as.character(selected_year), ATLAS_YEARS)
+  if (length(selected_spot) == 1L && !is.na(selected_spot)) {
+    headers[selected_spot] <- paste0("\u25B6 ", headers[selected_spot])
+  }
+
+  if (identical(measure, "pct_low_income")) {
+    break_spot <- match("2022-2023", ATLAS_YEARS)
+    headers[break_spot] <- paste0(headers[break_spot], " \u2020")
+  }
+
+  headers
+}
+
+compare_strip_text <- function(values, status = NULL, measure) {
+  if (identical(measure, "enrolment")) {
+    return(fmt_enrolment(values, status))
+  }
+  fmt_pct(values)
+}
+
+compare_trend_segments <- function(rows) {
+  pieces <- data.frame()
+
+  for (role in c("A", "B")) {
+    one <- rows[rows$role == role, , drop = FALSE]
+    one <- one[order(one$year_index), , drop = FALSE]
+    n <- nrow(one)
+
+    if (n >= 2L) {
+      pieces <- rbind(
+        pieces,
+        data.frame(
+          role = role,
+          x = one$year_index[seq_len(n - 1L)],
+          xend = one$year_index[seq_len(n - 1L) + 1L],
+          y = one$value[seq_len(n - 1L)],
+          yend = one$value[seq_len(n - 1L) + 1L],
+          line_type = ifelse(
+            one$carried[seq_len(n - 1L)] | one$carried[seq_len(n - 1L) + 1L],
+            "dashed", "solid"
+          )
+        )
+      )
+    }
+  }
+
+  pieces
+}
+
 mod_compare_trends_ui <- function(id) {
   ns <- NS(id)
 
   div(
     class = "atlas-view",
+
     div(
       class = "d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
       div(
         div(class = "atlas-kicker", "FIGURE 2A / ONTARIO SCHOOL ATLAS"),
-        h1(class = "atlas-title", "Compare two schools"),
-        p(
-          class = "atlas-subtitle",
-          "Start with their communities, then compare results for the same grade and year."
-        )
+        h1(class = "atlas-title", compare_labels$page_title),
+        p(class = "atlas-subtitle", compare_labels$page_subtitle)
       ),
       actionButton(ns("back_to_map"), "\u2190 Back to map", class = "atlas-btn-ghost")
     ),
@@ -66,48 +189,77 @@ mod_compare_trends_ui <- function(id) {
     # Side-by-side A / B header cards
     uiOutput(ns("school_cards")),
 
-    # TODO(Layla - UI 1): Wire these 3 pills (Overview / Student background / Achievement)
-    #   plus a Year selector (`selectInput` synced to `app_state$year`) to switch sub-panels.
     div(
-      class = "d-flex flex-wrap justify-content-between align-items-center gap-2 my-3",
-      div(
-        class = "d-flex flex-wrap gap-2",
-        span(class = "atlas-pill-tab is-active", "Overview"),
-        span(class = "atlas-pill-tab", "Student background"),
-        span(class = "atlas-pill-tab", "Achievement")
-      ),
-      div(
-        class = "d-flex flex-wrap gap-2",
-        actionButton(ns("open_trends"), "Explore trends \u2192", class = "atlas-btn-primary"),
-        actionButton(ns("open_relationships"), "Explore relationship \u2192", class = "atlas-btn-primary")
+      class = "d-flex flex-wrap justify-content-end align-items-center gap-2 my-3",
+      actionButton(ns("open_trends"), compare_labels$trends_button, class = "atlas-btn-primary"),
+      actionButton(ns("open_relationships"), "Explore relationship \u2192", class = "atlas-btn-primary"),
+      selectInput(
+        ns("year"),
+        label = NULL,
+        choices = setNames(ATLAS_YEARS, fmt_year_short(ATLAS_YEARS)),
+        selected = ATLAS_DEFAULT_YEAR,
+        width = "130px",
+        selectize = FALSE
       )
     ),
 
+    uiOutput(ns("status")),
+
     div(
       class = "atlas-card",
-      # TODO(Layla - UI 2): Replace stub slot with dynamic sub-tab content:
-      #   - Overview: 2 compact tables (Background & Support Services; Achievement by Grade & Subject)
-      #     + auto-generated largest-gap sentence + bottom 8-year Trends Across School Years strip.
-      #   - Student background: `girafeOutput(ns("bg_dotpair"))` (0-25%+ common axis, A/B gap line).
-      #   - Achievement: `girafeOutput(ns("ach_dotpair"))` (same dot-pair layout by subject).
-      div(
-        class = "atlas-todo-slot",
-        strong("Stub (Layla): "),
-        "Replace this slot with the Overview tables + enrolment strip, Student background dot-pair chart, ",
-        "Achievement dot-pair chart, and Figure 2B trends modal (`open_trends`)."
-      ),
 
-      # TODO: remove this <details> data preview once you build Figure 2A/2B
-      tags$details(
-        class = "mt-3",
-        tags$summary(
-          class = "small fw-semibold text-muted",
-          style = "cursor: pointer;",
-          "Sample data preview: head() of 8-year history for School A & School B"
+      tabsetPanel(
+        id = ns("tab"),
+        type = "pills",
+
+        tabPanel(
+          compare_labels$tab_overview,
+          value = "overview",
+          p(class = "atlas-subtitle mt-3", compare_labels$question_overview),
+
+          h2(class = "h5 fw-bold mt-3", compare_labels$heading_bg_table),
+          p(class = "text-muted small", "Reported school indicators (%)"),
+          reactableOutput(ns("background_table")),
+
+          h2(class = "h5 fw-bold mt-4", compare_labels$heading_ach_table),
+          p(class = "text-muted small", "Students meeting the provincial standard (%)"),
+          reactableOutput(ns("achievement_table")),
+          uiOutput(ns("gap_sentence")),
+
+          h2(class = "h5 fw-bold mt-4", compare_labels$heading_strip),
+          selectInput(
+            ns("strip_measure"),
+            label = "Measure",
+            choices = compare_strip_choices,
+            selected = "enrolment",
+            width = "260px",
+            selectize = FALSE
+          ),
+          reactableOutput(ns("year_strip")),
+          uiOutput(ns("strip_note"))
         ),
-        div(
-          class = "mt-2",
-          tableOutput(ns("preview_history"))
+
+        tabPanel(
+          compare_labels$tab_background,
+          value = "background",
+          p(class = "atlas-subtitle mt-3", compare_labels$question_background),
+          uiOutput(ns("bg_takeaway")),
+          plotOutput(ns("bg_dotpair"), height = "320px")
+        ),
+
+        tabPanel(
+          compare_labels$tab_achievement,
+          value = "achievement",
+          p(class = "atlas-subtitle mt-3", compare_labels$question_achievement),
+          radioButtons(
+            ns("ach_grade"),
+            label = NULL,
+            choices = c("Both grades" = "both", "Grade 3" = "g3", "Grade 6" = "g6"),
+            selected = "both",
+            inline = TRUE
+          ),
+          uiOutput(ns("ach_takeaway")),
+          plotOutput(ns("ach_dotpair"), height = "380px")
         )
       ),
 
@@ -123,7 +275,6 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    # Sample reactives showing how to pull single-year and 8-year records for A & B
     school_a_row <- reactive({
       get_school_record(atlas_data$schools, app_state$school_a_id, app_state$year)
     })
@@ -141,21 +292,475 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         arrange(.data$year, .data$role)
     })
 
-    # TODO(Layla - Server 1): Build Overview tables using `school_a_row()`, `school_b_row()`,
-    #   `fmt_pct()`, `fmt_pp_diff()`, and `fmt_enrolment()`. Compute the largest achievement
-    #   gap sentence from Grade 3 & Grade 6 Reading/Writing/Math differences.
+    problem_message <- reactive({
+      year_label <- fmt_year_short(app_state$year)
 
-    # TODO(Layla - Server 2): Build the 8-year bottom strip (`schools_history()`) with a
-    #   Measure selector (Enrolment / Background / Achievement), shading `app_state$year`
-    #   with `var(--atlas-highlight)` and flagging `is_low_income_break` (2022-23).
+      if (nrow(school_a_row()) != 1) {
+        return(paste0("School A has no record for ", year_label, ". Choose another year or school."))
+      }
+      if (nrow(school_b_row()) != 1) {
+        return(paste0("School B has no record for ", year_label, ". Choose another year or school."))
+      }
 
-    # TODO(Layla - Server 3): Render dot-pair charts (`renderGirafe`) for Student
-    #   background and Achievement using `+ theme_atlas()` and `ATLAS_PALETTE` / `ATLAS_SHAPES`.
-    #   When A == B, nudge B slightly vertically so both markers remain visible.
+      NULL
+    })
 
-    # TODO(Layla - Server 4): Inside `observeEvent(input$open_trends, ...)`, render Figure 2B
-    #   using `schools_history()` with fixed 0-100% y-axis, hollow points + dashed lines where
-    #   `is_eqao_carried_forward == TRUE`, and interactive click readout for selected year.
+    output$status <- renderUI({
+      problem <- problem_message()
+
+      if (is.null(problem)) {
+        return(NULL)
+      }
+
+      div(class = "alert alert-info", role = "status", problem)
+    })
+
+    compare_rows <- function(measures) {
+      compare_rows_for_records(school_a_row(), school_b_row(), measures)
+    }
+
+    board_peers <- reactive({
+      rec_a <- school_a_row()
+      req(nrow(rec_a) == 1)
+
+      atlas_data$schools[
+        atlas_data$schools$board_number == rec_a$board_number &
+          atlas_data$schools$school_level == rec_a$school_level, ]
+    })
+
+    board_medians <- function(measures) {
+      peers <- board_peers()
+      peers <- peers[peers$year == app_state$year, ]
+
+      medians <- c()
+      for (m in measures) {
+        medians <- c(medians, median(peers[[m]], na.rm = TRUE))
+      }
+
+      medians
+    }
+
+    gap_takeaway <- function(measures) {
+      rows <- compare_rows(measures)
+      largest <- compare_largest_gap(rows)
+
+      if (is.null(largest) && all(is.na(rows$diff))) {
+        return(p(class = "text-muted", "These schools have no shared values to compare for this year."))
+      }
+
+      if (is.null(largest)) {
+        return(p("The two schools report the same values on every measure shown."))
+      }
+
+      p(
+        "Biggest difference: ",
+        strong(largest$measure),
+        paste0(", ", round(largest$gap * 100), " percentage points ", largest$direction, ".")
+      )
+    }
+
+    table_theme <- function() {
+      reactableTheme(
+        color = ATLAS_PALETTE$ink,
+        backgroundColor = ATLAS_PALETTE$surface,
+        borderColor = ATLAS_PALETTE$border,
+        style = list(fontFamily = "inherit", fontSize = "14px")
+      )
+    }
+
+    compare_table <- function(measures) {
+      rows <- compare_rows(measures)
+      rows$board <- board_medians(measures)
+
+      reactable(
+        rows[, c("measure", "a", "b", "diff", "board")],
+        columns = list(
+          measure = colDef(name = "", minWidth = 260),
+          a = colDef(
+            name = "A",
+            align = "right",
+            style = list(color = ATLAS_PALETTE$school_a, fontWeight = "600"),
+            cell = function(value) fmt_pct(value)
+          ),
+          b = colDef(
+            name = "B",
+            align = "right",
+            style = list(color = ATLAS_PALETTE$school_b, fontWeight = "600"),
+            cell = function(value) fmt_pct(value)
+          ),
+          diff = colDef(
+            name = "B \u2212 A",
+            align = "right",
+            cell = function(value) fmt_pp_diff(value)
+          ),
+          board = colDef(
+            name = "School A board median",
+            align = "right",
+            style = list(color = ATLAS_PALETTE$ink_muted),
+            cell = function(value) fmt_pct(value)
+          )
+        ),
+        sortable = FALSE,
+        bordered = FALSE,
+        class = "atlas-compare-table",
+        theme = table_theme()
+      )
+    }
+
+    observeEvent(input$year, {
+      if (!identical(input$year, app_state$year)) {
+        app_state$year <- input$year
+      }
+    })
+
+    observeEvent(app_state$year, {
+      if (!identical(app_state$year, input$year)) {
+        updateSelectInput(session, "year", selected = app_state$year)
+      }
+    })
+
+    output$background_table <- renderReactable({
+      req(is.null(problem_message()))
+      compare_table(compare_background)
+    })
+
+    output$achievement_table <- renderReactable({
+      req(is.null(problem_message()))
+      compare_table(compare_achievement)
+    })
+
+    output$gap_sentence <- renderUI({
+      req(is.null(problem_message()))
+      div(class = "mt-2", gap_takeaway(compare_achievement))
+    })
+
+    output$year_strip <- renderReactable({
+      req(input$strip_measure)
+      history <- schools_history()
+      measure <- input$strip_measure
+
+      history_a <- history[history$role == "A", ]
+      history_b <- history[history$role == "B", ]
+
+      a_values <- history_a[[measure]][match(ATLAS_YEARS, history_a$year)]
+      b_values <- history_b[[measure]][match(ATLAS_YEARS, history_b$year)]
+
+      if (measure == "enrolment") {
+        a_status <- history_a$enrolment_status[match(ATLAS_YEARS, history_a$year)]
+        b_status <- history_b$enrolment_status[match(ATLAS_YEARS, history_b$year)]
+        a_text <- compare_strip_text(a_values, a_status, measure)
+        b_text <- compare_strip_text(b_values, b_status, measure)
+      } else {
+        a_text <- compare_strip_text(a_values, measure = measure)
+        b_text <- compare_strip_text(b_values, measure = measure)
+      }
+
+      headers <- compare_year_headers(app_state$year, measure)
+
+      strip <- data.frame(
+        School = c("A", "B"),
+        rbind(a_text, b_text),
+        row.names = NULL
+      )
+      names(strip) <- c("School", headers)
+
+      strip_columns <- list(School = colDef(align = "left", minWidth = 60))
+      selected_spot <- match(app_state$year, ATLAS_YEARS)
+      for (j in seq_along(headers)) {
+        strip_columns[[headers[[j]]]] <- colDef(
+          name = headers[[j]],
+          align = "center",
+          minWidth = 80,
+          style = if (identical(j, selected_spot)) {
+            list(backgroundColor = ATLAS_PALETTE$highlight, fontWeight = "600")
+          } else {
+            NULL
+          }
+        )
+      }
+
+      reactable(
+        strip,
+        defaultColDef = colDef(align = "center", minWidth = 80),
+        columns = strip_columns,
+        sortable = FALSE,
+        bordered = FALSE,
+        class = "atlas-compare-table",
+        theme = table_theme()
+      )
+    })
+
+    output$strip_note <- renderUI({
+      req(input$strip_measure)
+
+      if (input$strip_measure == "pct_low_income") {
+        return(p(
+          class = "atlas-footnote mt-2",
+          "\u2020 The low-income data source changed in 2022\u201323, so earlier years are not directly comparable."
+        ))
+      }
+
+      if (input$strip_measure %in% compare_achievement) {
+        return(p(
+          class = "atlas-footnote mt-2",
+          "2019\u201320 and 2020\u201321 repeat the 2018\u201319 results (no new provincial tests)."
+        ))
+      }
+
+      NULL
+    })
+
+    achievement_shown <- reactive({
+      req(input$ach_grade)
+
+      if (input$ach_grade == "g3") {
+        compare_achievement[1:3]
+      } else if (input$ach_grade == "g6") {
+        compare_achievement[4:6]
+      } else {
+        compare_achievement
+      }
+    })
+
+    output$bg_takeaway <- renderUI({
+      req(is.null(problem_message()))
+      gap_takeaway(compare_background)
+    })
+
+    output$ach_takeaway <- renderUI({
+      req(is.null(problem_message()))
+      gap_takeaway(achievement_shown())
+    })
+
+    dotpair_plot <- function(measures) {
+      req(is.null(problem_message()))
+      rows <- compare_rows(measures)
+
+      rows$a <- rows$a * 100
+      rows$b <- rows$b * 100
+      rows$board <- board_medians(measures) * 100
+
+      rows$y <- rev(seq_len(nrow(rows)))
+
+      rows$b_y <- rows$y
+      same <- !is.na(rows$a) & !is.na(rows$b) & rows$a == rows$b
+      rows$b_y[same] <- rows$y[same] - 0.15
+
+      ggplot(rows) +
+        geom_segment(
+          aes(x = a, xend = b, y = y, yend = y),
+          colour = ATLAS_PALETTE$border, linewidth = 1.2, na.rm = TRUE
+        ) +
+        geom_point(
+          aes(x = board, y = y),
+          colour = ATLAS_PALETTE$ink_muted, shape = 124,
+          size = 6, na.rm = TRUE
+        ) +
+        geom_point(
+          aes(x = a, y = y),
+          colour = ATLAS_PALETTE$school_a, shape = ATLAS_SHAPES$a_solid,
+          size = 4, na.rm = TRUE
+        ) +
+        geom_point(
+          aes(x = b, y = b_y),
+          colour = ATLAS_PALETTE$school_b, shape = ATLAS_SHAPES$b_solid,
+          size = 5, na.rm = TRUE
+        ) +
+        scale_y_continuous(breaks = rows$y, labels = rows$measure) +
+        scale_x_continuous(limits = c(0, NA), labels = function(x) paste0(x, "%")) +
+        labs(
+          subtitle = paste0(
+            "\u25CF A: ", school_a_row()$school_name,
+            "     \u25C6 B: ", school_b_row()$school_name,
+            "     | ", compare_labels$board_median
+          ),
+          x = "Percent of students",
+          y = NULL
+        ) +
+        theme_atlas()
+    }
+
+    output$bg_dotpair <- renderPlot({
+      dotpair_plot(compare_background)
+    }, res = 96)
+
+    output$ach_dotpair <- renderPlot({
+      dotpair_plot(achievement_shown())
+    }, res = 96)
+
+    trend_year <- reactiveVal(ATLAS_DEFAULT_YEAR)
+
+    observeEvent(input$open_trends, {
+      trend_year(app_state$year)
+
+      showModal(modalDialog(
+        title = compare_labels$trends_title,
+        size = "l",
+        easyClose = TRUE,
+        footer = modalButton("Close"),
+
+        div(
+          class = "d-flex flex-wrap align-items-end gap-3",
+          selectInput(
+            ns("trend_grade"), "Grade",
+            choices = c("Grade 3" = "g3", "Grade 6" = "g6"),
+            selected = "g6",
+            selectize = FALSE
+          ),
+          selectInput(
+            ns("trend_subject"), "Subject",
+            choices = c("Reading" = "reading", "Writing" = "writing", "Mathematics" = "math"),
+            selected = "math",
+            selectize = FALSE
+          ),
+          checkboxInput(ns("trend_board"), compare_labels$board_median, value = TRUE)
+        ),
+
+        plotOutput(ns("trend_plot"), height = "350px", click = ns("trend_click")),
+        uiOutput(ns("trend_readout")),
+        p(
+          class = "atlas-footnote",
+          "Click a year on the chart to see both values. Hollow markers and dashed lines: ",
+          "2019\u201320 and 2020\u201321 had no new provincial tests, so they repeat 2018\u201319."
+        )
+      ))
+    })
+
+    observeEvent(input$trend_click, {
+      clicked <- round(input$trend_click$x)
+
+      if (clicked >= 1 && clicked <= length(ATLAS_YEARS)) {
+        trend_year(ATLAS_YEARS[clicked])
+      }
+    })
+
+    trend_column <- reactive({
+      req(input$trend_grade, input$trend_subject)
+      paste0("pct_", input$trend_grade, "_", input$trend_subject)
+    })
+
+    trend_data <- reactive({
+      history <- schools_history()
+
+      rows <- data.frame(
+        year_index = match(history$year, ATLAS_YEARS),
+        role = history$role,
+        value = history[[trend_column()]] * 100,
+        carried = history$is_eqao_carried_forward %in% TRUE
+      )
+
+      rows$shape_code <- ifelse(
+        rows$role == "A",
+        ifelse(rows$carried, ATLAS_SHAPES$a_hollow, ATLAS_SHAPES$a_solid),
+        ifelse(rows$carried, ATLAS_SHAPES$b_hollow, ATLAS_SHAPES$b_solid)
+      )
+
+      rows[!is.na(rows$year_index), ]
+    })
+
+    board_trend <- reactive({
+      peers <- board_peers()
+      column <- trend_column()
+
+      values <- c()
+      for (yr in ATLAS_YEARS) {
+        values <- c(values, median(peers[[column]][peers$year == yr], na.rm = TRUE) * 100)
+      }
+
+      data.frame(year_index = seq_along(ATLAS_YEARS), value = values)
+    })
+
+    output$trend_plot <- renderPlot({
+      rows <- trend_data()
+      req(nrow(rows) > 0)
+
+      pieces <- compare_trend_segments(rows)
+      selected_index <- match(trend_year(), ATLAS_YEARS)
+
+      p <- ggplot() +
+        annotate(
+          "rect",
+          xmin = selected_index - 0.4, xmax = selected_index + 0.4,
+          ymin = 0, ymax = 100,
+          fill = ATLAS_PALETTE$highlight
+        ) +
+        annotate(
+          "text", x = 3.5, y = 4, label = "no new test",
+          colour = ATLAS_PALETTE$ink_muted, size = 3.5
+        )
+
+      if (isTRUE(input$trend_board)) {
+        p <- p +
+          geom_line(
+            data = board_trend(),
+            aes(x = year_index, y = value),
+            colour = ATLAS_PALETTE$ink_muted, linetype = "dotted",
+            linewidth = 0.9, na.rm = TRUE
+          )
+      }
+
+      if (nrow(pieces) > 0) {
+        p <- p +
+          geom_segment(
+            data = pieces,
+            aes(x = x, xend = xend, y = y, yend = yend, colour = role, linetype = line_type),
+            linewidth = 1, na.rm = TRUE
+          )
+      }
+
+      p +
+        geom_point(
+          data = rows,
+          aes(x = year_index, y = value, colour = role, shape = shape_code),
+          size = 3.5, fill = "white", stroke = 1.2, na.rm = TRUE
+        ) +
+        scale_colour_manual(
+          values = c(A = ATLAS_PALETTE$school_a, B = ATLAS_PALETTE$school_b),
+          labels = c(A = "School A", B = "School B")
+        ) +
+        scale_linetype_identity() +
+        scale_shape_identity() +
+        scale_x_continuous(breaks = seq_along(ATLAS_YEARS), labels = fmt_year_short(ATLAS_YEARS)) +
+        scale_y_continuous(limits = c(0, 100), labels = function(x) paste0(x, "%")) +
+        labs(
+          title = unname(ATLAS_MEASURE_LABELS[trend_column()]),
+          subtitle = if (isTRUE(input$trend_board)) paste("Dotted line:", compare_labels$board_median) else NULL,
+          x = NULL,
+          y = "Students meeting the provincial standard"
+        ) +
+        theme_atlas()
+    }, res = 96)
+
+    output$trend_readout <- renderUI({
+      rows <- trend_data()
+      yr_index <- match(trend_year(), ATLAS_YEARS)
+
+      a_val <- rows$value[rows$role == "A" & rows$year_index == yr_index][1]
+      b_val <- rows$value[rows$role == "B" & rows$year_index == yr_index][1]
+      board_val <- board_trend()$value[yr_index]
+
+      a_text <- if (is.na(a_val)) "Not reported" else paste0(round(a_val), "%")
+      b_text <- if (is.na(b_val)) "Not reported" else paste0(round(b_val), "%")
+      board_text <- if (is.na(board_val)) "Not reported" else paste0(round(board_val), "%")
+
+      diff_text <- if (is.na(a_val) || is.na(b_val)) {
+        "not calculated"
+      } else {
+        paste0(round(b_val - a_val), " pp")
+      }
+
+      p(
+        class = "mt-2",
+        strong(paste0("Selected year ", fmt_year_short(trend_year()), ": ")),
+        span(style = paste0("color:", ATLAS_PALETTE$school_a), paste("A", a_text)),
+        " \u2022 ",
+        span(style = paste0("color:", ATLAS_PALETTE$school_b), paste("B", b_text)),
+        " \u2022 ",
+        paste("Difference (B \u2212 A):", diff_text),
+        " \u2022 ",
+        paste("Board median:", board_text)
+      )
+    })
 
     output$school_cards <- renderUI({
       rec_a <- school_a_row()
@@ -165,8 +770,8 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         name <- if (nrow(rec) == 1L) rec$school_name else "Select a school"
         meta <- if (nrow(rec) == 1L) {
           paste0(
-            rec$board_name, " \u00b7 ", rec$school_type, " \u00b7 Grades: ",
-            rec$grade_range, " \u00b7 ", fmt_enrolment(rec$enrolment, rec$enrolment_status), " students"
+            rec$board_name, " \u00B7 ", rec$school_type, " \u00B7 Grades: ",
+            rec$grade_range, " \u00B7 ", fmt_enrolment(rec$enrolment, rec$enrolment_status), " students"
           )
         } else {
           paste("No record for", fmt_year_short(app_state$year))
@@ -193,18 +798,6 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       )
     })
 
-    # TODO: remove preview output when replacing stub
-    output$preview_history <- renderTable({
-      schools_history() |>
-        select(
-          "year_short", "role", "school_name", "enrolment",
-          "pct_low_income", "pct_no_credential",
-          "pct_g3_reading", "pct_g6_math",
-          "is_eqao_carried_forward", "is_low_income_break"
-        ) |>
-        head(8L)
-    })
-
     observeEvent(input$back_to_map, {
       navigate_to(app_state, "map", record_history = FALSE)
     })
@@ -219,32 +812,15 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       navigate_to(app_state, "match")
     })
 
-    observeEvent(input$open_trends, {
-      showModal(
-        modalDialog(
-          title = "Achievement trends (Figure 2B stub)",
-          size = "l",
-          easyClose = TRUE,
-          footer = modalButton("Close"),
-          # TODO(Layla - UI 3): Replace this stub with Grade + Subject selectors,
-          #   `girafeOutput(ns("trend_plot"))`, and selected-year A/B/Diff readout.
-          div(
-            class = "atlas-todo-slot",
-            strong("TODO (Layla): "),
-            "Render Figure 2B line chart here with Grade & Subject selectors, fixed 0-100% y-axis, ",
-            "hollow points + dashed lines for 2019-20/2020-21 (`is_eqao_carried_forward`), and clickable year readout."
-          )
-        )
-      )
-    })
-
     observeEvent(input$open_relationships, {
       rec_a <- school_a_row()
+
       if (nrow(rec_a) == 1L) {
         ctx <- app_state$rel_context
         ctx$board_a <- rec_a$board_number
         app_state$rel_context <- ctx
       }
+
       navigate_to(app_state, "relationships")
     })
   })

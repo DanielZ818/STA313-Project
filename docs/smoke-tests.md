@@ -14,6 +14,13 @@
 - Action: Repeat with Change for School A.
   Expected: The selected match replaces School A, while the reference School B remains unchanged.
 
+## Compare and trends
+
+- Action: Open Compare, switch among Overview, Student background, and Achievement, then change the year and history-strip measure.
+  Expected: Tables, gap summaries, dot-pair charts, and the eight-year strip update; the selected year column is visibly highlighted and suppressed enrolment is shown as “Suppressed (SP)”.
+- Action: Open Explore trends, change grade and subject, and click each year marker including 2019–20 and 2020–21.
+  Expected: The chart remains on a 0–100% axis, the selected-year readout updates, and carried-forward years use hollow markers with dashed connecting segments.
+
 ## Relationships
 
 - Action: Open Relationships, choose Explore Ontario, change Geographic scope between All Ontario and a board, and hover a scatterplot point.
