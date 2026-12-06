@@ -2,5 +2,50 @@
  * Figures 2A & 2B (Compare & Trends) Styles — Owned by Layla
  * ========================================================================== */
 
-/* Add styles for compact comparison tables, active-year column tint
- * (var(--atlas-highlight)), dot-pair chart wrapper, and Figure 2B trends modal. */
+.atlas-view .atlas-compare-table {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+}
+
+.atlas-view .atlas-compare-table .rt-th,
+.atlas-view .atlas-compare-table .rt-td {
+  white-space: nowrap;
+}
+
+.atlas-view .atlas-compare-table .rt-th {
+  background: var(--atlas-surface-tint, #edf3ee);
+  color: var(--atlas-ink-strong, #21413c);
+  font-weight: 700;
+}
+
+.atlas-view .atlas-compare-table .rt-td {
+  min-height: 2.25rem;
+}
+
+.atlas-view .atlas-compare-table .rt-tr:hover .rt-td {
+  background: var(--atlas-highlight, #e8f0ea);
+}
+
+.atlas-view .atlas-compare-grid {
+  margin-bottom: 1rem;
+}
+
+.atlas-view .atlas-card {
+  min-width: 0;
+}
+
+.modal-dialog {
+  max-width: min(960px, calc(100vw - 2rem));
+}
+
+.modal-body {
+  overflow-x: auto;
+}
+
+@media (max-width: 760px) {
+  .atlas-view .atlas-compare-table .rt-th,
+  .atlas-view .atlas-compare-table .rt-td {
+    font-size: 0.82rem;
+  }
+}

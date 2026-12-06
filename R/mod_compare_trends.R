@@ -85,6 +85,91 @@ compare_strip_choices <- c(
   "Grade 6 Mathematics" = "pct_g6_math"
 )
 
+compare_rows_for_records <- function(record_a, record_b, measures) {
+  if (nrow(record_a) != 1L || nrow(record_b) != 1L) {
+    return(data.frame(
+      measure = unname(ATLAS_MEASURE_LABELS[measures]),
+      a = NA_real_, b = NA_real_, diff = NA_real_
+    ))
+  }
+
+  a_values <- as.numeric(unlist(record_a[1, measures], use.names = FALSE))
+  b_values <- as.numeric(unlist(record_b[1, measures], use.names = FALSE))
+
+  data.frame(
+    measure = unname(ATLAS_MEASURE_LABELS[measures]),
+    a = a_values,
+    b = b_values,
+    diff = b_values - a_values
+  )
+}
+
+compare_largest_gap <- function(rows, threshold = 0.005) {
+  gaps <- abs(rows$diff)
+  if (!length(gaps) || all(is.na(gaps))) return(NULL)
+
+  index <- which.max(gaps)
+  if (is.na(gaps[index]) || gaps[index] < threshold) return(NULL)
+
+  list(
+    index = index,
+    measure = rows$measure[[index]],
+    gap = gaps[[index]],
+    direction = if (rows$diff[[index]] > 0) "higher at School B" else "higher at School A"
+  )
+}
+
+compare_year_headers <- function(selected_year, measure) {
+  headers <- fmt_year_short(ATLAS_YEARS)
+  selected_spot <- match(as.character(selected_year), ATLAS_YEARS)
+  if (length(selected_spot) == 1L && !is.na(selected_spot)) {
+    headers[selected_spot] <- paste0("\u25B6 ", headers[selected_spot])
+  }
+
+  if (identical(measure, "pct_low_income")) {
+    break_spot <- match("2022-2023", ATLAS_YEARS)
+    headers[break_spot] <- paste0(headers[break_spot], " \u2020")
+  }
+
+  headers
+}
+
+compare_strip_text <- function(values, status = NULL, measure) {
+  if (identical(measure, "enrolment")) {
+    return(fmt_enrolment(values, status))
+  }
+  fmt_pct(values)
+}
+
+compare_trend_segments <- function(rows) {
+  pieces <- data.frame()
+
+  for (role in c("A", "B")) {
+    one <- rows[rows$role == role, , drop = FALSE]
+    one <- one[order(one$year_index), , drop = FALSE]
+    n <- nrow(one)
+
+    if (n >= 2L) {
+      pieces <- rbind(
+        pieces,
+        data.frame(
+          role = role,
+          x = one$year_index[seq_len(n - 1L)],
+          xend = one$year_index[seq_len(n - 1L) + 1L],
+          y = one$value[seq_len(n - 1L)],
+          yend = one$value[seq_len(n - 1L) + 1L],
+          line_type = ifelse(
+            one$carried[seq_len(n - 1L)] | one$carried[seq_len(n - 1L) + 1L],
+            "dashed", "solid"
+          )
+        )
+      )
+    }
+  }
+
+  pieces
+}
+
 mod_compare_trends_ui <- function(id) {
   ns <- NS(id)
 
@@ -231,15 +316,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
     })
 
     compare_rows <- function(measures) {
-      a_values <- as.numeric(unlist(school_a_row()[1, measures]))
-      b_values <- as.numeric(unlist(school_b_row()[1, measures]))
-
-      data.frame(
-        measure = unname(ATLAS_MEASURE_LABELS[measures]),
-        a = a_values,
-        b = b_values,
-        diff = b_values - a_values
-      )
+      compare_rows_for_records(school_a_row(), school_b_row(), measures)
     }
 
     board_peers <- reactive({
@@ -265,24 +342,20 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
 
     gap_takeaway <- function(measures) {
       rows <- compare_rows(measures)
-      gaps <- abs(rows$diff)
+      largest <- compare_largest_gap(rows)
 
-      if (all(is.na(gaps))) {
+      if (is.null(largest) && all(is.na(rows$diff))) {
         return(p(class = "text-muted", "These schools have no shared values to compare for this year."))
       }
 
-      biggest <- which.max(gaps)
-
-      if (gaps[biggest] < 0.005) {
+      if (is.null(largest)) {
         return(p("The two schools report the same values on every measure shown."))
       }
 
-      direction <- if (rows$diff[biggest] > 0) "higher at School B" else "higher at School A"
-
       p(
         "Biggest difference: ",
-        strong(rows$measure[biggest]),
-        paste0(", ", round(gaps[biggest] * 100), " percentage points ", direction, ".")
+        strong(largest$measure),
+        paste0(", ", round(largest$gap * 100), " percentage points ", largest$direction, ".")
       )
     }
 
@@ -321,7 +394,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
             cell = function(value) fmt_pp_diff(value)
           ),
           board = colDef(
-            name = "A's board median",
+            name = "School A board median",
             align = "right",
             style = list(color = ATLAS_PALETTE$ink_muted),
             cell = function(value) fmt_pct(value)
@@ -329,6 +402,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
         ),
         sortable = FALSE,
         bordered = FALSE,
+        class = "atlas-compare-table",
         theme = table_theme()
       )
     }
@@ -372,21 +446,16 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       b_values <- history_b[[measure]][match(ATLAS_YEARS, history_b$year)]
 
       if (measure == "enrolment") {
-        a_text <- ifelse(is.na(a_values), "No data", format(round(a_values), big.mark = ","))
-        b_text <- ifelse(is.na(b_values), "No data", format(round(b_values), big.mark = ","))
+        a_status <- history_a$enrolment_status[match(ATLAS_YEARS, history_a$year)]
+        b_status <- history_b$enrolment_status[match(ATLAS_YEARS, history_b$year)]
+        a_text <- compare_strip_text(a_values, a_status, measure)
+        b_text <- compare_strip_text(b_values, b_status, measure)
       } else {
-        a_text <- fmt_pct(a_values)
-        b_text <- fmt_pct(b_values)
+        a_text <- compare_strip_text(a_values, measure = measure)
+        b_text <- compare_strip_text(b_values, measure = measure)
       }
 
-      headers <- fmt_year_short(ATLAS_YEARS)
-      selected_spot <- which(ATLAS_YEARS == app_state$year)
-      headers[selected_spot] <- paste0("\u25B6 ", headers[selected_spot])
-
-      if (measure == "pct_low_income") {
-        break_spot <- which(ATLAS_YEARS == "2022-2023")
-        headers[break_spot] <- paste0(headers[break_spot], " \u2020")
-      }
+      headers <- compare_year_headers(app_state$year, measure)
 
       strip <- data.frame(
         School = c("A", "B"),
@@ -395,12 +464,28 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       )
       names(strip) <- c("School", headers)
 
+      strip_columns <- list(School = colDef(align = "left", minWidth = 60))
+      selected_spot <- match(app_state$year, ATLAS_YEARS)
+      for (j in seq_along(headers)) {
+        strip_columns[[headers[[j]]]] <- colDef(
+          name = headers[[j]],
+          align = "center",
+          minWidth = 80,
+          style = if (identical(j, selected_spot)) {
+            list(backgroundColor = ATLAS_PALETTE$highlight, fontWeight = "600")
+          } else {
+            NULL
+          }
+        )
+      }
+
       reactable(
         strip,
         defaultColDef = colDef(align = "center", minWidth = 80),
-        columns = list(School = colDef(align = "left", minWidth = 60)),
+        columns = strip_columns,
         sortable = FALSE,
         bordered = FALSE,
+        class = "atlas-compare-table",
         theme = table_theme()
       )
     })
@@ -585,35 +670,11 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       data.frame(year_index = seq_along(ATLAS_YEARS), value = values)
     })
 
-    trend_segments <- function(rows) {
-      pieces <- data.frame()
-
-      for (r in c("A", "B")) {
-        one <- rows[rows$role == r, ]
-        one <- one[order(one$year_index), ]
-        n <- nrow(one)
-
-        if (n >= 2) {
-          piece <- data.frame(
-            role = r,
-            x = one$year_index[1:(n - 1)],
-            xend = one$year_index[2:n],
-            y = one$value[1:(n - 1)],
-            yend = one$value[2:n],
-            line_type = ifelse(one$carried[1:(n - 1)] | one$carried[2:n], "dashed", "solid")
-          )
-          pieces <- rbind(pieces, piece)
-        }
-      }
-
-      pieces
-    }
-
     output$trend_plot <- renderPlot({
       rows <- trend_data()
       req(nrow(rows) > 0)
 
-      pieces <- trend_segments(rows)
+      pieces <- compare_trend_segments(rows)
       selected_index <- match(trend_year(), ATLAS_YEARS)
 
       p <- ggplot() +
