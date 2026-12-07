@@ -120,12 +120,29 @@ test_that("relationships server applies scope and keeps shared year synchronized
 
       session$setInputs(scope = "ALL", year = "2024-2025")
       session$flushReact()
-      expect_match(output$context, "Children in low-income households")
+      expect_match(output$context, "Low-income households")
 
       session$setInputs(tab = "boards", a = "B1", b = "B2")
       session$flushReact()
       expect_match(output$board_indicator_key$html, "Board 1", fixed = TRUE)
       expect_match(output$board_indicator_key$html, "Board 2", fixed = TRUE)
+
+      session$setInputs(axis = "pct_no_credential")
+      session$flushReact()
+      expect_match(output$board_axis_note$html, "Low-income households", fixed = TRUE)
+
+      state$rel_context$board_a <- "B2"
+      session$flushReact()
     }
   )
+})
+
+test_that("Figure 3 uses ggplot2 without red-green or map-bin yellow conflicts", {
+  expect_s3_class(rel_blank("No data"), "ggplot")
+
+  r_src <- paste(readLines(file.path(root_dir, "R", "mod_relationships.R"), warn = FALSE), collapse = "\n")
+  css_src <- paste(readLines(file.path(root_dir, "www", "relationships.css"), warn = FALSE), collapse = "\n")
+
+  expect_false(grepl("graphics::plot\\(", r_src))
+  expect_false(grepl("#15803D|#DC2626|#FDE725", paste(r_src, css_src), ignore.case = TRUE))
 })

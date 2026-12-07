@@ -4,9 +4,9 @@
 #  Standalone test runner: dev/run_mod_matcher.R
  * ========================================================================== */
 
-/* Add styles for Marker 9 factor toggle bar and reactable ranked table. */
+/* Add styles for factor toggle bar and reactable ranked table. */
 .atlas-view.atlas-matcher {
-  max-width: 1520px;
+  max-width: 1240px;
 }
 
 .atlas-matcher-header {

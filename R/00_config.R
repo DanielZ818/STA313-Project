@@ -78,6 +78,16 @@ ATLAS_MEASURE_LABELS <- c(
   enrolment           = "Enrolment"
 )
 
+ATLAS_MEASURE_SHORT_LABELS <- c(
+  pct_low_income      = "Low-income households",
+  pct_no_credential   = "Parents without a credential",
+  pct_not_english     = "First language not English",
+  pct_not_french      = "First language not French",
+  pct_new_non_english = "New to Canada (non-English)",
+  pct_special_ed      = "Special education services",
+  pct_gifted          = "Identified as gifted"
+)
+
 #' Bin a 0-1 share vector into the 4 discrete ordered map classes
 #'
 #' @param x Numeric vector on 0-1 scale.

@@ -118,9 +118,16 @@ rank_similar_schools <- function(
     )
 }
 
-school_directory_rows <- function(schools, year) {
-  schools |>
-    filter(.data$year == .env$year) |>
+school_directory_rows <- function(schools, year, exclude_id = NULL) {
+  rows <- schools |>
+    filter(.data$year == .env$year)
+
+  if (!is.null(exclude_id) && length(exclude_id) == 1L && !is.na(exclude_id) && nzchar(exclude_id)) {
+    target_exclude <- as.character(exclude_id)
+    rows <- filter(rows, .data$school_number != .env$target_exclude)
+  }
+
+  rows |>
     arrange(tolower(.data$school_name), .data$school_number) |>
     transmute(
       school_number = as.character(.data$school_number),
@@ -145,13 +152,13 @@ mod_matcher_ui <- function(id) {
     div(
       class = "atlas-matcher-header",
       div(
-        div(class = "atlas-kicker", "FIGURE 2C / COMPARE SCHOOLS"),
+        div(class = "atlas-kicker", "STEP 2 / MATCH A SCHOOL"),
         uiOutput(ns("workflow_title")),
         uiOutput(ns("anchor_subtitle")),
         uiOutput(ns("workflow_guidance"))
       ),
       actionButton(
-        ns("back_overview"), "<- Back to overview",
+        ns("back_overview"), HTML("&larr; Back to overview"),
         class = "atlas-btn-ghost"
       )
     ),
@@ -165,14 +172,16 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     
-    factor_labels <- c(
-      pct_low_income = "Low-income share",
-      pct_no_credential = "Parents without credentials",
-      pct_not_english = "First language not English"
-    )
+    factor_labels <- ATLAS_MEASURE_SHORT_LABELS[c(
+      "pct_low_income", "pct_no_credential", "pct_not_english"
+    )]
 
     directory_rows <- reactive({
-      school_directory_rows(atlas_data$schools, app_state$year)
+      school_directory_rows(
+        atlas_data$schools,
+        app_state$year,
+        exclude_id = app_state$school_b_id
+      )
     })
 
     directory_selected_id <- reactive({
@@ -225,7 +234,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
             uiOutput(ns("directory_selection_summary")),
             actionButton(
               ns("confirm_directory_school"),
-              "Next: Use selected school as source ->",
+              HTML("Next: Use selected school as source &rarr;"),
               class = "atlas-btn-primary"
             )
           )
@@ -244,11 +253,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
           shinyWidgets::checkboxGroupButtons(
             inputId = ns("factors"),
             label = NULL,
-            choices = c(
-              "Low-income share" = "pct_low_income",
-              "Parents without credentials" = "pct_no_credential",
-              "First language not English" = "pct_not_english"
-            ),
+            choices = setNames(names(factor_labels), unname(factor_labels)),
             selected = c("pct_low_income", "pct_no_credential", "pct_not_english"),
             justified = FALSE,
             checkIcon = list(yes = icon("check"))
@@ -261,7 +266,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
           uiOutput(ns("selection_summary")),
           actionButton(
             ns("confirm_match"),
-            "Next: Compare selected school ->",
+            HTML("Next: Compare selected school &rarr;"),
             class = "atlas-btn-primary"
           )
         ),
@@ -310,9 +315,9 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
           school_level = colDef(name = "Level", minWidth = 94),
           grade_range = colDef(name = "Grades", minWidth = 70),
           enrolment = colDef(name = "Enrolment", minWidth = 88, align = "right"),
-          low_income = colDef(name = "Low-income share", minWidth = 104, align = "right"),
-          parent_no_credential = colDef(name = "Parents without credential", minWidth = 130, align = "right"),
-          first_language_not_english = colDef(name = "First language not English", minWidth = 126, align = "right")
+          low_income = colDef(name = unname(factor_labels[["pct_low_income"]]), minWidth = 104, align = "right"),
+          parent_no_credential = colDef(name = unname(factor_labels[["pct_no_credential"]]), minWidth = 130, align = "right"),
+          first_language_not_english = colDef(name = unname(factor_labels[["pct_not_english"]]), minWidth = 126, align = "right")
         ),
         selection = "single",
         onClick = "select",
@@ -347,6 +352,10 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
       chosen <- directory_selected_id()
       if (is.null(chosen)) {
         showNotification("Select a school from the list first.", type = "message")
+        return()
+      }
+      if (identical(chosen, app_state$school_b_id)) {
+        showNotification("Choose a different school from School B.", type = "message")
         return()
       }
 
