@@ -59,3 +59,63 @@ window.atlasClusterIcon = function (cluster, classes) {
     iconSize: L.point(size, size)
   });
 };
+
+// Keep school dots compact at district zoom (<= 13) and scale them up smoothly
+// across the last 5 zoom levels (13 -> 18) so close-up dots are easier to see
+// and click.
+window.atlasDotRadius = function (zoom) {
+  var baseRadius = 4;
+  var scaleStartZoom = 13;
+  var maxRadius = 10;
+  var stepPerZoom = 1.2;
+  if (typeof zoom !== "number" || isNaN(zoom) || zoom <= scaleStartZoom) {
+    return baseRadius;
+  }
+  return Math.min(maxRadius, baseRadius + (zoom - scaleStartZoom) * stepPerZoom);
+};
+
+// Update visible school dots and the selected-school ring on zoom/pan without
+// rebuilding the Leaflet layer from Shiny.
+window.atlasBindZoomDotScaling = function (map) {
+  var rafId = null;
+
+  function syncRadii() {
+    rafId = null;
+    if (!map.layerManager) return;
+
+    var r = window.atlasDotRadius(map.getZoom());
+    var ringRadius = r + 5;
+
+    var schoolsGroup = map.layerManager.getLayerGroup("schools");
+    var visibleSchools = schoolsGroup && schoolsGroup._featureGroup ? schoolsGroup._featureGroup : schoolsGroup;
+    if (visibleSchools && visibleSchools.eachLayer) {
+      visibleSchools.eachLayer(function (layer) {
+        if (layer instanceof L.CircleMarker && layer.getRadius() !== r) {
+          layer.setRadius(r);
+        }
+      });
+    }
+
+    var selectedGroup = map.layerManager.getLayerGroup("selected");
+    if (selectedGroup && selectedGroup.eachLayer) {
+      selectedGroup.eachLayer(function (layer) {
+        if (layer instanceof L.CircleMarker && layer.getRadius() !== ringRadius) {
+          layer.setRadius(ringRadius);
+        }
+      });
+    }
+  }
+
+  function scheduleSync() {
+    if (rafId !== null) return;
+    rafId = window.requestAnimationFrame(syncRadii);
+  }
+
+  map.on("zoomend moveend", syncRadii);
+  map.on("layeradd", function (e) {
+    if (e.layer instanceof L.CircleMarker) {
+      scheduleSync();
+    }
+  });
+  syncRadii();
+};

@@ -125,10 +125,17 @@ MAP_MEASURE_COLUMNS <- c(
 
 # Ontario's bounding box (lng/lat), used for the province view.
 MAP_ONTARIO_BOUNDS <- list(lng1 = -95.16, lat1 = 41.68, lng2 = -74.34, lat2 = 56.86)
+# Panning limit around Ontario + surrounding North American context so users
+# cannot drift off to other parts of the world.
+MAP_MAX_BOUNDS <- list(lng1 = -118, lat1 = 31, lng2 = -48, lat2 = 65)
 MAP_ONTARIO_FILL_OPACITY <- 0.65
 MAP_ONTARIO_OUTLINE_WEIGHT <- 1.5
 MAP_ONTARIO_OUTLINE_COLOUR <- "#75817B"
-MAP_REFERENCE_TILE_OPTIONS <- list(updateWhenIdle = FALSE, keepBuffer = 4L)
+MAP_REFERENCE_TILE_OPTIONS <- list(
+  maxNativeZoom = 16L,
+  updateWhenIdle = FALSE,
+  keepBuffer = 4L
+)
 
 # Zoom level (about city-district scale) where clusters break into single dots.
 MAP_DOTS_ZOOM <- 12
@@ -494,9 +501,14 @@ map_cluster_icon_js <- function() {
 map_explore_ui <- function(ns) {
   div(
     class = "atlas-map-explore",
-    div(class = "atlas-kicker", "STEP 1 / FIND A SCHOOL"),
+    div(class = "atlas-kicker", "FIGURE 1 / FIND A SCHOOL"),
     h2(class = "atlas-map-explore-title", "Explore schools"),
-    p(class = "atlas-next-step", "Search for a school or zoom in to select one."),
+    p(
+      class = "atlas-next-step",
+      tags$strong("First: "), "Search for a school, or zoom in and click a dot to inspect it.",
+      tags$br(),
+      tags$strong("Next: "), "Click \"Next: Compare with another school\" in its card."
+    ),
     # Server-side search: the browser only receives the names that match what
     # the user types, not all ~4,900 schools at once. The server fills it in.
     # The wrapper classes below only exist so www/map.css can style the
@@ -513,9 +525,21 @@ map_explore_ui <- function(ns) {
     ),
     div(
       class = "atlas-map-filters",
-      selectInput(ns("board"), "School board", choices = c("All boards" = "ALL")),
-      selectInput(ns("school_type"), "School type", choices = c("All types" = "ALL")),
-      selectInput(ns("school_level"), "School level", choices = c("All levels" = "ALL"))
+      selectizeInput(
+        ns("board"), "School board",
+        choices = c("All boards" = "ALL"),
+        options = list(onInitialize = I("function() { this.$control_input.prop('readonly', true); }"))
+      ),
+      selectizeInput(
+        ns("school_type"), "School type",
+        choices = c("All types" = "ALL"),
+        options = list(onInitialize = I("function() { this.$control_input.prop('readonly', true); }"))
+      ),
+      selectizeInput(
+        ns("school_level"), "School level",
+        choices = c("All levels" = "ALL"),
+        options = list(onInitialize = I("function() { this.$control_input.prop('readonly', true); }"))
+      )
     ),
     div(
       class = "atlas-map-colour-by",
@@ -623,9 +647,14 @@ map_detail_card <- function(ns, school, table, year) {
       )),
       tags$tbody(rows)
     ),
+    div(
+      class = "atlas-map-info-note",
+      style = "margin-top: 6px; margin-bottom: 10px;",
+      HTML("<sup>1</sup> Board median across same-level schools in this year.")
+    ),
     # Hands the school to Figure 2A (see input$compare in the server)
     actionButton(
-      ns("compare"), "Compare with another school",   # -> = "->"
+      ns("compare"), "Next: Compare with another school",
       class = "atlas-map-compare-btn"
     )
   )
@@ -699,8 +728,9 @@ mod_map_server <- function(id, app_state, atlas_data) {
       # zoomSnap = 0.25 lets fitBounds() fill the window with Ontario instead
       # of rounding down to a whole zoom level.
       map <- leaflet(options = leafletOptions(
-        minZoom = 4,
+        minZoom = 4.5,
         zoomSnap = 0.25,
+        maxBoundsViscosity = 1.0,
         # Canvas avoids creating one SVG/DOM node per school in the province
         # view. Cluster bubbles remain ordinary HTML div icons.
         preferCanvas = TRUE
@@ -726,7 +756,8 @@ mod_map_server <- function(id, app_state, atlas_data) {
           ),
           attribution = "",
           options = tileOptions(
-            pane = "place_labels", maxNativeZoom = 16,
+            pane = "place_labels",
+            maxNativeZoom = MAP_REFERENCE_TILE_OPTIONS$maxNativeZoom,
             updateWhenIdle = MAP_REFERENCE_TILE_OPTIONS$updateWhenIdle,
             keepBuffer = MAP_REFERENCE_TILE_OPTIONS$keepBuffer
           )
@@ -750,17 +781,22 @@ mod_map_server <- function(id, app_state, atlas_data) {
           weight = MAP_ONTARIO_OUTLINE_WEIGHT,
           options = pathOptions(pane = "ontario_outline", interactive = FALSE)
         ) |>
+        setMaxBounds(
+          MAP_MAX_BOUNDS$lng1, MAP_MAX_BOUNDS$lat1,
+          MAP_MAX_BOUNDS$lng2, MAP_MAX_BOUNDS$lat2
+        ) |>
         fitBounds(
           MAP_ONTARIO_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lat1,
           MAP_ONTARIO_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lat2
         ) |>
         # The left side is taken by our cards, so move the +/- buttons. Also
-        # give the map a name for screen readers.
+        # give the map a name for screen readers and bind zoom-based dot sizing.
         htmlwidgets::onRender(paste(
           "function (el, x) {",
           "  this.zoomControl.setPosition('bottomright');",
           "  el.setAttribute('role', 'region');",
           "  el.setAttribute('aria-label', 'Map of Ontario schools. Use the search box to select a school with the keyboard.');",
+          "  if (window.atlasBindZoomDotScaling) window.atlasBindZoomDotScaling(this);",
           "}"
         ))
     })
@@ -924,8 +960,13 @@ mod_map_server <- function(id, app_state, atlas_data) {
       map_search_choices(year_points())
     })
 
+    last_search_sync_key <- NULL
     observe({
+      if (!is.null(app_state$active_view) && !identical(app_state$active_view, "map")) return()
       pts <- year_points()
+      sync_key <- list(year = app_state$year, filters = place_filters())
+      if (identical(sync_key, last_search_sync_key)) return()
+      last_search_sync_key <<- sync_key
       choices <- search_choices()
       current <- isolate(selected_id())
       if (!is.null(current) && !(current %in% pts$id)) {
@@ -1010,7 +1051,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
           group = "selected",
           radius = 9,
           fill = FALSE,                        # ring only, no fill
-          color = ATLAS_PALETTE$school_a, weight = 3, opacity = 1,
+          color = ATLAS_PALETTE$accent, weight = 3, opacity = 1,
           # interactive = FALSE lets clicks pass through to the dot below.
           options = pathOptions(pane = "selected_school", interactive = FALSE),
           label = school$short_name,
@@ -1135,8 +1176,13 @@ mod_map_server <- function(id, app_state, atlas_data) {
     # Redraw only the school layer, so the view stays where the user left it.
     # Re-runs when the schools change (year_points) or the colour changes
     # (colour_by); this is the only map code the colour toggle re-runs.
+    last_map_draw_key <- NULL
     observe({
+      if (!is.null(app_state$active_view) && !identical(app_state$active_view, "map")) return()
       pts <- year_points()
+      draw_key <- list(year = app_state$year, filters = place_filters(), colour_by = colour_by())
+      if (identical(draw_key, last_map_draw_key)) return()
+      last_map_draw_key <<- draw_key
 
       # Some filter combinations match no schools; leave the map empty.
       if (nrow(pts) == 0) {

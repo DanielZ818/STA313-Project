@@ -51,8 +51,37 @@ test_that("map boundary styling keeps administrative lines visible beneath Ontar
   expect_equal(MAP_ONTARIO_FILL_OPACITY, 0.65)
   expect_equal(MAP_ONTARIO_OUTLINE_WEIGHT, 1.5)
   expect_identical(MAP_ONTARIO_OUTLINE_COLOUR, "#75817B")
+  expect_equal(MAP_REFERENCE_TILE_OPTIONS$maxNativeZoom, 16)
   expect_identical(MAP_REFERENCE_TILE_OPTIONS$updateWhenIdle, FALSE)
   expect_equal(MAP_REFERENCE_TILE_OPTIONS$keepBuffer, 4)
+})
+
+test_that("selected-school canvas pane lets clicks pass through to school dots", {
+  css <- paste(readLines(file.path(root_dir, "www", "map.css"), warn = FALSE), collapse = "\n")
+
+  expect_match(
+    css,
+    "leaflet-selected_school-pane[[:space:]]+canvas[[:space:]]*\\{[^}]*pointer-events:[[:space:]]*none;",
+    perl = TRUE
+  )
+})
+
+test_that("map restricts panning to Ontario context and scales zoomed-in dots", {
+  expect_lt(MAP_MAX_BOUNDS$lng1, MAP_ONTARIO_BOUNDS$lng1)
+  expect_gt(MAP_MAX_BOUNDS$lng2, MAP_ONTARIO_BOUNDS$lng2)
+  expect_lt(MAP_MAX_BOUNDS$lat1, MAP_ONTARIO_BOUNDS$lat1)
+  expect_gt(MAP_MAX_BOUNDS$lat2, MAP_ONTARIO_BOUNDS$lat2)
+
+  js <- paste(readLines(file.path(root_dir, "www", "leaflet_clusters.js"), warn = FALSE), collapse = "\n")
+  expect_match(js, "window\\.atlasDotRadius", perl = TRUE)
+  expect_match(js, "window\\.atlasBindZoomDotScaling", perl = TRUE)
+
+  css <- paste(readLines(file.path(root_dir, "www", "map.css"), warn = FALSE), collapse = "\n")
+  expect_match(
+    css,
+    "atlas-map-filters[[:space:]]+\\.selectize-input[[:space:]]*>[[:space:]]*input[[:space:]]*\\{[^}]*caret-color:[[:space:]]*transparent;",
+    perl = TRUE
+  )
 })
 
 test_that("map timeline year dots stack above the shiny slider track", {
