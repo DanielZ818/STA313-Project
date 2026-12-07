@@ -5,6 +5,10 @@
  * ========================================================================== */
 
 /* Add styles for Marker 9 factor toggle bar and reactable ranked table. */
+.atlas-view.atlas-matcher {
+  max-width: 1520px;
+}
+
 .atlas-matcher-header {
   display: flex;
   align-items: flex-start;
