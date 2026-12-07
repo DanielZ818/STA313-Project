@@ -77,10 +77,10 @@ compare_achievement <- c(
 compare_strip_choices <- c(
   "Enrolment (# of students)" = "enrolment",
   "Enrolment (relative %)" = "enrolment_rel",
-  "Low-income share" = "pct_low_income",
-  "Parents without a credential" = "pct_no_credential",
-  "Special education" = "pct_special_ed",
-  "Gifted" = "pct_gifted",
+  setNames(
+    c("pct_low_income", "pct_no_credential", "pct_special_ed", "pct_gifted"),
+    unname(ATLAS_MEASURE_SHORT_LABELS[c("pct_low_income", "pct_no_credential", "pct_special_ed", "pct_gifted")])
+  ),
   "Grade 3 Reading" = "pct_g3_reading",
   "Grade 3 Writing" = "pct_g3_writing",
   "Grade 3 Mathematics" = "pct_g3_math",
@@ -120,7 +120,7 @@ compare_actions_ui <- function(ns, achievement_available, selected_year = ATLAS_
       )
     ),
     if (isTRUE(achievement_available)) {
-      actionButton(ns("open_relationships"), "Next: Explore relationships ->", class = "atlas-btn-primary")
+      actionButton(ns("open_relationships"), HTML("Next: Explore relationships &rarr;"), class = "atlas-btn-primary")
     }
   )
 }
@@ -139,7 +139,7 @@ compare_tabs_ui <- function(ns, achievement_available, selected_tab = "overview"
       reactableOutput(ns("achievement_table")),
       uiOutput(ns("gap_sentence"))
     ),
-    div(class = "atlas-kicker mt-4", "FIGURE 2B / TRENDS OVER TIME"),
+    div(class = "atlas-kicker mt-4", "STEP 2 / TRENDS OVER TIME"),
     h2(class = "h5 fw-bold mt-1", compare_labels$heading_strip),
     p(class = "text-muted small mb-2", "Click any year on the chart to inspect that year across the tables above."),
     div(
@@ -296,11 +296,11 @@ mod_compare_trends_ui <- function(id) {
     div(
       class = "compare-page-header d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
       div(
-        div(class = "atlas-kicker", "FIGURE 2A / COMPARE SCHOOLS"),
+        div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
         h1(class = "atlas-title", compare_labels$page_title),
         uiOutput(ns("page_guidance"))
       ),
-      actionButton(ns("back_to_map"), "<- Back to map", class = "atlas-btn-ghost")
+      actionButton(ns("back_to_map"), HTML("&larr; Back to map"), class = "atlas-btn-ghost")
     ),
 
     # Side-by-side A / B header cards
@@ -453,7 +453,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
           p(
             class = "atlas-next-step",
             tags$strong("First: "), "Use the tabs below or swap either school above. ",
-            tags$strong("Next: "), "Click \"Next: Explore relationships ->\" to see province-wide patterns."
+            tags$strong("Next: "), HTML("Click \"Next: Explore relationships &rarr;\" to see province-wide patterns.")
           )
         )
       } else {

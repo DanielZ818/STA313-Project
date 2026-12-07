@@ -91,6 +91,9 @@ test_that("source school directory is year-filtered and alphabetized by name", {
   expect_equal(directory$school_type, c("Catholic", "Public"))
   expect_equal(directory$enrolment, c("150", "200"))
   expect_equal(directory$low_income, c("10%", "20%"))
+
+  filtered_dir <- school_directory_rows(schools, "2024-2025", exclude_id = "2")
+  expect_equal(filtered_dir$school_number, "1")
 })
 
 
@@ -140,8 +143,20 @@ test_that("matcher confirmation replaces either school and returns to compare", 
   }
 })
 
-test_that("source-school directory selection replaces School A and keeps School B", {
+test_that("source-school directory excludes School B, replaces School A, and keeps School B", {
   data <- make_matcher_data()
+  data$schools <- bind_rows(
+    data$schools,
+    tibble(
+      school_number = "other", year = "2024-2025",
+      school_name = "Other", board_number = "B1",
+      board_name = "Board 1", school_type = "Public",
+      school_level = "Elementary", grade_range = "JK-6",
+      enrolment = 130, enrolment_status = "reported",
+      pct_low_income = .15, pct_no_credential = .25,
+      pct_not_english = .35
+    )
+  )
   state <- reactiveValues(
     active_view = "match", view_history = "compare", year = "2024-2025",
     school_a_id = "anchor", school_b_id = "same", change_target = "A"
@@ -150,29 +165,11 @@ test_that("source-school directory selection replaces School A and keeps School 
   testServer(mod_matcher_server, args = list(id = "match", app_state = state, atlas_data = data), {
     expect_true(is.list(output$workflow))
     expect_true(is.character(output$school_directory))
+    expect_false("same" %in% directory_rows()$school_number)
     session$setInputs(`school_directory__reactable__selected` = 2L)
     session$setInputs(confirm_directory_school = 1)
     session$flushReact()
-    expect_equal(state$school_a_id, "same")
-    expect_equal(state$school_b_id, "same")
-    expect_equal(state$active_view, "compare")
-  })
-})
-
-test_that("source-school directory selection replaces School A and keeps School B", {
-  data <- make_matcher_data()
-  state <- reactiveValues(
-    active_view = "match", view_history = "compare", year = "2024-2025",
-    school_a_id = "anchor", school_b_id = "same", change_target = "A"
-  )
-
-  testServer(mod_matcher_server, args = list(id = "match", app_state = state, atlas_data = data), {
-    expect_true(is.list(output$workflow))
-    expect_true(is.character(output$school_directory))
-    session$setInputs(`school_directory__reactable__selected` = 2L)
-    session$setInputs(confirm_directory_school = 1)
-    session$flushReact()
-    expect_equal(state$school_a_id, "same")
+    expect_equal(state$school_a_id, "other")
     expect_equal(state$school_b_id, "same")
     expect_equal(state$active_view, "compare")
   })

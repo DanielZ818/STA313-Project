@@ -42,12 +42,11 @@
 # - Clickable school points (Marker 12) can use `ggiraph` or `plotly`.
 # ==============================================================================
 
-rel_bg <- c(
-  "Children in low-income households"     = "pct_low_income",
-  "Parents without formal qualifications" = "pct_no_credential",
-  "First language other than English"     = "pct_not_english",
-  "Receiving special education services"  = "pct_special_ed",
-  "Identified as gifted"                  = "pct_gifted"
+rel_bg <- stats::setNames(
+  c("pct_low_income", "pct_no_credential", "pct_not_english", "pct_special_ed", "pct_gifted"),
+  unname(ATLAS_MEASURE_SHORT_LABELS[c(
+    "pct_low_income", "pct_no_credential", "pct_not_english", "pct_special_ed", "pct_gifted"
+  )])
 )
 
 rel_tests <- list(
@@ -110,11 +109,27 @@ rel_pick <- function(x, choices, fallback) {
   if (length(x) == 1L && x %in% choices) as.character(x) else fallback
 }
 
+rel_year_short_ascii <- function(year) {
+  if (exists("fmt_year_short_ascii", mode = "function")) {
+    return(fmt_year_short_ascii(year))
+  }
+  sub("^(\\d{4})-\\d{2}(\\d{2})$", "\\1-\\2", as.character(year))
+}
+
 rel_blank <- function(message) {
-  graphics::par(family = "sans", mar = c(1, 1, 1, 1))
-  graphics::plot.new()
-  graphics::text(.5, .5, paste(strwrap(message, 43), collapse = "\n"),
-                 col = "#53645B", cex = .95)
+  ggplot2::ggplot() +
+    ggplot2::annotate(
+      "text", x = 0.5, y = 0.5,
+      label = paste(strwrap(message, 46), collapse = "\n"),
+      colour = ATLAS_PALETTE$ink_muted, size = 4
+    ) +
+    ggplot2::xlim(0, 1) +
+    ggplot2::ylim(0, 1) +
+    ggplot2::theme_void() +
+    ggplot2::theme(
+      panel.background = ggplot2::element_rect(fill = ATLAS_PALETTE$surface, colour = NA),
+      plot.background = ggplot2::element_rect(fill = ATLAS_PALETTE$surface, colour = NA)
+    )
 }
 
 
@@ -126,7 +141,7 @@ mod_relationships_ui <- function(id) {
   id_for <- shiny::NS(id)
   tags <- shiny::tags
   
-  box <- function(...) tags$section(class = "r3-box", ...)
+  box <- function(...) tags$section(class = "atlas-card r3-box", ...)
   more <- function(title, ...) {
     tags$div(
       class = "r3-section",
@@ -152,15 +167,19 @@ mod_relationships_ui <- function(id) {
     tags$div(
       class = "d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3",
       tags$div(
-        tags$div(class = "atlas-kicker", "FIGURE 3 / EXPLORE PATTERNS"),
-        tags$h2(class = "atlas-title", "Do schools serving similar communities report similar achievement?"),
+        tags$div(class = "atlas-kicker", "STEP 3 / EXPLORE PATTERNS"),
+        tags$h1(class = "atlas-title", "Do schools serving similar communities report similar achievement?"),
+        tags$p(
+          class = "atlas-subtitle mb-1",
+          "Elementary schools only (Grades 3 & 6). Medians show the middle school's result; trend slopes show the average change in achievement per +1 percentage point in the background measure."
+        ),
         tags$p(
           class = "atlas-next-step mb-0",
           tags$strong("Choose a view below: "),
           "province-wide patterns (Explore Ontario), head-to-head boards (Compare boards), or multi-year trends (Gaps over time)."
         )
       ),
-      shiny::actionButton(id_for("back"), "<- Back to comparison", class = "atlas-btn-ghost")
+      shiny::actionButton(id_for("back"), shiny::HTML("&larr; Back to comparison"), class = "atlas-btn-ghost")
     ),
     
     shiny::tabsetPanel(
@@ -317,7 +336,7 @@ mod_relationships_ui <- function(id) {
           class = "atlas-footnote mt-1 mb-2",
           "Tip: Click a dot to highlight a school, then hover over it to see which school it is."
         ),
-        shiny::actionButton(id_for("go_boards"), "Next: Compare this group across boards ->", class = "atlas-btn-primary")
+        shiny::actionButton(id_for("go_boards"), shiny::HTML("Next: Compare this group across boards &rarr;"), class = "atlas-btn-primary")
       )
     ),
     
@@ -352,7 +371,9 @@ mod_relationships_ui <- function(id) {
             pick("axis", "Horizontal axis", rel_bg)
           )
         ),
-        
+
+        shiny::uiOutput(id_for("board_axis_note")),
+
         shiny::fluidRow(
           shiny::column(
             6,
@@ -390,7 +411,7 @@ mod_relationships_ui <- function(id) {
           class = "atlas-footnote mt-1 mb-2",
           "Tip: Click a dot to highlight a school, then hover over it to see which school it is. Both boards share the same axes."
         ),
-        shiny::actionButton(id_for("go_time"), "Next: Track gaps over time ->", class = "atlas-btn-primary")
+        shiny::actionButton(id_for("go_time"), shiny::HTML("Next: Track gaps over time &rarr;"), class = "atlas-btn-primary")
       )
     ),
     
@@ -403,7 +424,7 @@ mod_relationships_ui <- function(id) {
           id = id_for("cuts_wrap"),
           class = "r3-outer-slider",
           htmltools::tagQuery(
-            slider("cuts", "Drag handles to set the lower-group (left) and higher-group (right) cutoffs — middle range is excluded", c(5, 20))
+            slider("cuts", "Drag handles to set the lower-group (left) and higher-group (right) cutoffs - middle range is excluded", c(5, 20))
           )$find("input.js-range-slider")$addAttrs("data-min-interval" = "1")$allTags()
         ),
         tags$script(HTML(sprintf(
@@ -554,6 +575,18 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         selected = init_scope
       )
     }, once = TRUE)
+
+    shiny::observeEvent(app_state$rel_context$board_a, {
+      a <- rel_pick(app_state$rel_context$board_a, boards, NULL)
+      if (is.null(a) || identical(a, input$a)) return()
+      shiny::updateSelectInput(session, "a", selected = a)
+      if (identical(a, input$b)) {
+        others <- setdiff(unname(boards), a)
+        if (length(others)) {
+          shiny::updateSelectInput(session, "b", selected = others[1])
+        }
+      }
+    }, ignoreInit = TRUE)
     
     shiny::observeEvent(input$back, {
       navigate_back(app_state, fallback = "compare")
@@ -633,7 +666,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         range_text,
         shiny::tags$span(
           class = "text-muted",
-          sprintf(" — %s of %s schools match",
+          sprintf(" - %s of %s schools match",
                   format(n_sel, big.mark = ","), format(n_all, big.mark = ","))
         )
       )
@@ -733,7 +766,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       fit_all <- rel_fit_line(z, input$bg, "result")
       if (is.null(fit_all)) {
         return(shiny::span(sprintf(
-          "%s reporting schools — not enough variation in %s to fit a trend line.",
+          "%s reporting schools - not enough variation in %s to fit a trend line.",
           format(n_all, big.mark = ","), rel_name(input$bg)
         )))
       }
@@ -814,70 +847,102 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     scatter <- function(z, key, title, colour, xmax, trend = FALSE,
                         overall_trend = TRUE, selected_id = NULL,
                         trend_colour = "#263D32",
-                        ref_df = NULL, ref_colour = NULL) {
+                        ref_df = NULL, ref_colour = NULL,
+                        point_shape = 21L) {
       z <- z[is.finite(z[[key]]) & is.finite(z$result), , drop = FALSE]
       if (!nrow(z)) return(rel_blank("No schools report both measures."))
-      
-      x <- z[[key]]
-      y <- z$result
-      keep <- z$selected
-      
-      graphics::par(family = "sans", mar = c(4.2, 4.1, 2.7, 1), mgp = c(2.5, .7, 0))
-      graphics::plot(
-        NA_real_, NA_real_, type = "n",
-        xlim = c(-1, xmax + 1), ylim = c(-1, 101),
-        xlab = paste0(rel_name(key), " (%)"), ylab = if (identical(input$grade, "10")) "First-attempt OSSLT pass rate (%)" else "Students meeting the standard (%)",
-        main = title, cex.main = .95, cex.lab = .85, bty = "l",
-        xaxt = "n", yaxt = "n", xaxs = "i", yaxs = "i"
+
+      df <- data.frame(
+        x = z[[key]],
+        y = z$result,
+        selected = !is.na(z$selected) & z$selected,
+        school_number = if ("school_number" %in% names(z)) as.character(z$school_number) else NA_character_,
+        stringsAsFactors = FALSE
       )
-      
-      yt <- seq(0, 100, 25)
-      xt <- pretty(c(0, xmax), n = 5)
-      graphics::axis(1, at = xt[xt >= 0 & xt <= xmax], cex.axis = .8)
-      graphics::axis(2, at = yt, las = 1, cex.axis = .8)
-      graphics::abline(h = yt, col = "#E6ECE7", lwd = .8)
-      
-      graphics::points(x[!keep], y[!keep], pch = 16, cex = .62,
-                       col = grDevices::adjustcolor("#87958D", alpha.f = .24))
-      graphics::points(x[keep], y[keep], pch = 21, cex = .82,
-                       col = grDevices::adjustcolor(colour, alpha.f = .65),
-                       bg = grDevices::adjustcolor(colour, alpha.f = .40))
-      
-      draw_fit_df <- function(df_x, df_y, which, col, lwd = 2.2, lty = 1, halo = TRUE) {
-        fit <- rel_fit_line(data.frame(x = df_x, y = df_y), "x", "y", which)
-        if (is.null(fit)) return(invisible(NULL))
-        xx <- range(df_x[which])
-        yy <- stats::predict(fit, newdata = data.frame(x = xx))
-        if (isTRUE(halo)) {
-          graphics::lines(xx, yy, col = grDevices::adjustcolor("#FFFFFF", alpha.f = .88),
-                          lwd = lwd + 2.8, lty = 1)
-        }
-        graphics::lines(xx, yy, col = col, lwd = lwd, lty = lty)
+
+      x_ticks <- pretty(c(0, xmax), n = 5)
+      x_ticks <- x_ticks[x_ticks >= 0 & x_ticks <= xmax]
+      y_ticks <- seq(0, 100, 25)
+      y_lab <- if (identical(input$grade, "10")) {
+        "First-attempt OSSLT pass rate (%)"
+      } else {
+        "Students meeting the standard (%)"
       }
-      if (isTRUE(overall_trend)) draw_fit_df(x, y, rep(TRUE, length(x)), trend_colour, 2.6, 1)
+
+      p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$x, y = .data$y)) +
+        ggplot2::geom_point(
+          data = df[!df$selected, , drop = FALSE],
+          shape = 16L, size = 1.6, alpha = 0.26, colour = "#87958D",
+          na.rm = TRUE
+        ) +
+        ggplot2::geom_point(
+          data = df[df$selected, , drop = FALSE],
+          shape = point_shape, size = 2.3, stroke = 0.6,
+          colour = grDevices::adjustcolor(colour, alpha.f = 0.72),
+          fill = grDevices::adjustcolor(colour, alpha.f = 0.42),
+          na.rm = TRUE
+        )
+
+      add_fit_segment <- function(plot_obj, fit_x, fit_y, which, col, lwd, lty = "solid") {
+        fit <- rel_fit_line(data.frame(x = fit_x, y = fit_y), "x", "y", which)
+        if (is.null(fit)) return(plot_obj)
+        xx <- range(fit_x[which])
+        yy <- stats::predict(fit, newdata = data.frame(x = xx))
+        seg_df <- data.frame(x = xx[1], xend = xx[2], y = yy[1], yend = yy[2])
+        plot_obj +
+          ggplot2::geom_segment(
+            data = seg_df,
+            ggplot2::aes(x = .data$x, xend = .data$xend, y = .data$y, yend = .data$yend),
+            colour = grDevices::adjustcolor("#FFFFFF", alpha.f = 0.88),
+            linewidth = lwd + 1.2, linetype = "solid", inherit.aes = FALSE
+          ) +
+          ggplot2::geom_segment(
+            data = seg_df,
+            ggplot2::aes(x = .data$x, xend = .data$xend, y = .data$y, yend = .data$yend),
+            colour = col, linewidth = lwd, linetype = lty, inherit.aes = FALSE
+          )
+      }
+
+      if (isTRUE(overall_trend)) {
+        p <- add_fit_segment(p, df$x, df$y, rep(TRUE, nrow(df)), trend_colour, 1.15, "solid")
+      }
       if (isTRUE(trend)) {
         trend_col <- if (isTRUE(overall_trend)) "#8C2D04" else trend_colour
-        trend_lty <- if (isTRUE(overall_trend)) 2 else 1
-        draw_fit_df(x, y, keep, trend_col, 2.8, trend_lty)
+        trend_lty <- if (isTRUE(overall_trend)) "dashed" else "solid"
+        p <- add_fit_segment(p, df$x, df$y, df$selected, trend_col, 1.25, trend_lty)
       }
       if (!is.null(ref_df) && !is.null(ref_colour)) {
         rf <- ref_df[is.finite(ref_df[[key]]) & is.finite(ref_df$result), , drop = FALSE]
         if (nrow(rf) >= 5L) {
           rf_which <- if ("selected" %in% names(rf) && !isTRUE(overall_trend)) rf$selected else rep(TRUE, nrow(rf))
-          draw_fit_df(rf[[key]], rf$result, rf_which, ref_colour, 2.4, 2)
+          p <- add_fit_segment(p, rf[[key]], rf$result, rf_which, ref_colour, 1.05, "dashed")
         }
       }
 
-      if (!is.null(selected_id) && "school_number" %in% names(z)) {
-        hit <- which(as.character(z$school_number) == as.character(selected_id))
-        if (length(hit) >= 1L) {
-          graphics::points(
-            x[hit], y[hit],
-            pch = 21, cex = 1.5, lwd = 2,
-            col = "#111111", bg = "#FDE725"
-          )
+      if (!is.null(selected_id) && any(!is.na(df$school_number))) {
+        hit <- df[!is.na(df$school_number) & df$school_number == as.character(selected_id), , drop = FALSE]
+        if (nrow(hit) >= 1L) {
+          p <- p +
+            ggplot2::geom_point(
+              data = hit,
+              ggplot2::aes(x = .data$x, y = .data$y),
+              shape = point_shape, size = 3.8, stroke = 1.6,
+              colour = ATLAS_PALETTE$ink_strong, fill = "#FFFFFF",
+              inherit.aes = FALSE
+            )
         }
       }
+
+      p +
+        ggplot2::scale_x_continuous(breaks = x_ticks, limits = c(-1, xmax + 1), expand = c(0, 0)) +
+        ggplot2::scale_y_continuous(breaks = y_ticks, limits = c(-1, 101), expand = c(0, 0)) +
+        ggplot2::labs(
+          title = title,
+          x = paste0(rel_name(key), " (%)"),
+          y = y_lab
+        ) +
+        theme_atlas(base_size = 11.5) +
+        ggplot2::theme(panel.grid.major.x = ggplot2::element_blank())
     }
 
     clicked_school_id <- shiny::reactiveVal(NULL)
@@ -888,9 +953,10 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         clicked_school_id(NULL)
         return()
       }
-      z$hover_x <- z[[input$bg]]
+      z$x <- z[[input$bg]]
+      z$y <- z$result
       near <- shiny::nearPoints(
-        z, input$ontario_click, xvar = "hover_x", yvar = "result",
+        z, input$ontario_click, xvar = "x", yvar = "y",
         threshold = 8, maxpoints = 1
       )
       if (!nrow(near)) {
@@ -910,7 +976,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       n <- nrow(z)
       scope_label <- scope_label_text(input$scope, "All Ontario")
       scatter(z, input$bg,
-              paste0(test_name(), " | ", scope_label, " | ", fmt_year_short_ascii(input$year),
+              paste0(test_name(), " | ", scope_label, " | ", rel_year_short_ascii(input$year),
                      " (", format(n, big.mark = ","), " schools)"),
               rel_focus, x_limit(z[[input$bg]]), isTRUE(input$trend),
               selected_id = clicked_school_id())
@@ -930,9 +996,10 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       
       sel <- z[as.character(z$school_number) == as.character(sel_id), , drop = FALSE]
       if (!nrow(sel)) return(NULL)
-      sel$hover_x <- sel[[input$bg]]
+      sel$x <- sel[[input$bg]]
+      sel$y <- sel$result
       near <- shiny::nearPoints(
-        sel, h, xvar = "hover_x", yvar = "result", threshold = 12, maxpoints = 1
+        sel, h, xvar = "x", yvar = "y", threshold = 12, maxpoints = 1
       )
       if (!nrow(near)) return(NULL)
       
@@ -951,8 +1018,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         shiny::tags$div(class = "r3-hover-tooltip-meta", near$board_name[1]),
         shiny::tags$div(
           sprintf("%s: %.1f%% | %s: %.1f%%",
-                  rel_name(input$bg), near$hover_x[1],
-                  test_name(), near$result[1])
+                  rel_name(input$bg), near$x[1],
+                  test_name(), near$y[1])
         )
       )
     })
@@ -1070,47 +1137,65 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       same_pt <- is.finite(s$A) & is.finite(s$B) & abs(s$A - s$B) < 0.05
       s$ay <- s$y + ifelse(same_pt, 0.11, 0)
       s$by <- s$y - ifelse(same_pt, 0.11, 0)
-      xmax <- x_limit(c(s$A, s$B))
+      s$label_wrapped <- stringr::str_wrap(s$indicator, width = 30)
 
-      graphics::par(family = "sans", mar = c(4.0, 13.5, 2.2, 11.5),
-                    mgp = c(2.4, .7, 0))
-      graphics::plot(
-        NA_real_, NA_real_, type = "n", xlim = c(-xmax * 0.03, xmax * 1.04),
-        ylim = c(.5, nrow(s) + .5), axes = FALSE, xaxs = "i", yaxs = "i",
-        xlab = "Median school percentage (%)", ylab = ""
-      )
+      xmax <- x_limit(c(s$A, s$B))
       x_ticks <- pretty(c(0, xmax), n = 5)
       x_ticks <- x_ticks[x_ticks >= 0 & x_ticks <= xmax]
-      graphics::axis(1, at = x_ticks, labels = paste0(x_ticks, "%"), cex.axis = .85)
-      graphics::axis(2, at = s$y, labels = s$indicator, las = 1, cex.axis = .85,
-                     tick = FALSE)
-      graphics::abline(v = x_ticks, col = "#E1E8E3", lwd = .8)
-      graphics::abline(h = s$y, col = "#EFF3F0", lwd = .8)
-      ok <- is.finite(s$A) & is.finite(s$B)
-      graphics::segments(s$A[ok], s$y[ok], s$B[ok], s$y[ok],
-                         col = "#B9C8C0", lwd = 3)
-      graphics::points(s$A, s$ay, pch = 16, col = rel_board_a, cex = 1.45)
-      graphics::points(s$B, s$by, pch = 18, col = rel_board_b, cex = 1.6)
+      col_a_x <- xmax * 1.15
+      col_b_x <- xmax * 1.33
+      xmax_plot <- xmax * 1.37
+      header_y <- nrow(s) + 0.48
+      seg_df <- s[is.finite(s$A) & is.finite(s$B), , drop = FALSE]
 
-      # Direct row-aligned exact A and B medians in the right margin
-      usr <- graphics::par("usr")
-      x_span <- usr[2] - usr[1]
-      col_a_x <- usr[2] + x_span * 0.12
-      col_b_x <- usr[2] + x_span * 0.25
-      header_y <- nrow(s) + 0.52
-
-      graphics::text(col_a_x, header_y, "A median", col = rel_board_a, font = 2, cex = .85, adj = 1, xpd = NA)
-      graphics::text(col_b_x, header_y, "B median", col = rel_board_b, font = 2, cex = .85, adj = 1, xpd = NA)
-      graphics::text(
-        col_a_x, s$y, rel_pct(s$A),
-        col = ifelse(is.finite(s$A), rel_board_a, ATLAS_PALETTE$ink_muted),
-        font = ifelse(is.finite(s$A), 2, 1), cex = .86, adj = 1, xpd = NA
-      )
-      graphics::text(
-        col_b_x, s$y, rel_pct(s$B),
-        col = ifelse(is.finite(s$B), rel_board_b, ATLAS_PALETTE$ink_muted),
-        font = ifelse(is.finite(s$B), 2, 1), cex = .86, adj = 1, xpd = NA
-      )
+      ggplot2::ggplot(s) +
+        ggplot2::geom_segment(
+          data = seg_df,
+          ggplot2::aes(x = .data$A, xend = .data$B, y = .data$y, yend = .data$y),
+          colour = ATLAS_PALETTE$border, linewidth = 1.2, na.rm = TRUE
+        ) +
+        ggplot2::geom_point(
+          ggplot2::aes(x = .data$A, y = .data$ay),
+          colour = rel_board_a, shape = ATLAS_SHAPES$a_solid, size = 4, na.rm = TRUE
+        ) +
+        ggplot2::geom_point(
+          ggplot2::aes(x = .data$B, y = .data$by),
+          colour = rel_board_b, shape = ATLAS_SHAPES$b_solid, size = 4.5, na.rm = TRUE
+        ) +
+        ggplot2::annotate(
+          "text", x = col_a_x, y = header_y, label = "A median",
+          colour = rel_board_a, fontface = "bold", size = 3.4, hjust = 1
+        ) +
+        ggplot2::annotate(
+          "text", x = col_b_x, y = header_y, label = "B median",
+          colour = rel_board_b, fontface = "bold", size = 3.4, hjust = 1
+        ) +
+        ggplot2::geom_text(
+          ggplot2::aes(x = col_a_x, y = .data$y, label = rel_pct(.data$A)),
+          colour = ifelse(is.finite(s$A), rel_board_a, ATLAS_PALETTE$ink_muted),
+          fontface = ifelse(is.finite(s$A), "bold", "plain"),
+          size = 3.4, hjust = 1
+        ) +
+        ggplot2::geom_text(
+          ggplot2::aes(x = col_b_x, y = .data$y, label = rel_pct(.data$B)),
+          colour = ifelse(is.finite(s$B), rel_board_b, ATLAS_PALETTE$ink_muted),
+          fontface = ifelse(is.finite(s$B), "bold", "plain"),
+          size = 3.4, hjust = 1
+        ) +
+        ggplot2::scale_y_continuous(
+          breaks = s$y,
+          labels = s$label_wrapped,
+          limits = c(0.5, nrow(s) + 0.65)
+        ) +
+        ggplot2::scale_x_continuous(
+          breaks = x_ticks,
+          labels = paste0(x_ticks, "%"),
+          limits = c(-xmax * 0.02, xmax_plot),
+          expand = c(0, 0)
+        ) +
+        ggplot2::labs(x = "Median school percentage (%)", y = NULL) +
+        theme_atlas(base_size = 11.5) +
+        ggplot2::theme(panel.grid.major.y = ggplot2::element_line(colour = "#EFF3F0", linewidth = 0.4))
     }, res = 96, alt = paste(
       "Aligned dot plot comparing two school board medians across student background",
       "measures on a shared percentage scale, with exact A and B medians aligned on the right."
@@ -1183,13 +1268,25 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       }
 
       shiny::span(
-        "Per ", bold("+1 pp"), " in ", bold(rel_name(k)), " → ", bold(test_name()), ": ",
+        "Per ", bold("+1 pp"), " in ", bold(rel_name(k)), " ", shiny::HTML("&rarr;"), " ", bold(test_name()), ": ",
         shiny::tags$strong(style = paste0("color:", rel_board_a, ";"), board_name(ids[1])),
         " ", slope_badge(sa),
         " | ",
         shiny::tags$strong(style = paste0("color:", rel_board_b, ";"), board_name(ids[2])),
         " ", slope_badge(sb),
         compare_note
+      )
+    })
+
+    output$board_axis_note <- shiny::renderUI({
+      shiny::req(input$bg, input$axis, input$band)
+      if (identical(input$axis, input$bg)) return(NULL)
+      shiny::tags$p(
+        class = "atlas-footnote mb-2",
+        sprintf(
+          "Note: Coloured dots and trend lines still represent schools inside your top '%s' range (%g-%g%%), plotted against '%s' below.",
+          rel_name(input$bg), input$band[1], input$band[2], rel_name(input$axis)
+        )
       )
     })
 
@@ -1215,7 +1312,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
           class = "r3-legend-item",
           shiny::tags$span(
             `aria-hidden` = "true",
-            style = paste0("display:inline-block; width:9px; height:9px; border-radius:50%; background:", rel_board_b, ";")
+            style = paste0("display:inline-block; width:8px; height:8px; transform:rotate(45deg); background:", rel_board_b, "; margin-right:2px;")
           ),
           shiny::tags$strong(style = paste0("color:", rel_board_b, ";"), paste0(board_name(ids[2]), " (selected range)"))
         ),
@@ -1263,9 +1360,10 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         state_val(NULL)
         return()
       }
-      one$hover_x <- one[[input$axis]]
+      one$x <- one[[input$axis]]
+      one$y <- one$result
       near <- shiny::nearPoints(
-        one, click, xvar = "hover_x", yvar = "result",
+        one, click, xvar = "x", yvar = "y",
         threshold = 8, maxpoints = 1
       )
       if (!nrow(near)) {
@@ -1283,7 +1381,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       handle_board_click(input$plot_b_click, input$b, clicked_board_b_id)
     })
 
-    draw_board <- function(id, colour, other_id, other_colour, selected_id = NULL) {
+    draw_board <- function(id, colour, other_id, other_colour, selected_id = NULL, point_shape = 21L) {
       ids <- pair()
       if (ids[1] == ids[2]) return(rel_blank("Choose two different boards."))
       shiny::req(input$axis)
@@ -1298,11 +1396,12 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
               colour, x_limit(z[[k]]), trend = TRUE, overall_trend = FALSE,
               selected_id = selected_id,
               trend_colour = colour,
-              ref_df = other, ref_colour = other_colour)
+              ref_df = other, ref_colour = other_colour,
+              point_shape = point_shape)
     }
     
     output$plot_a <- shiny::renderPlot(
-      draw_board(input$a, rel_board_a, input$b, rel_board_b, clicked_board_a_id()), res = 96,
+      draw_board(input$a, rel_board_a, input$b, rel_board_b, clicked_board_a_id(), point_shape = 21L), res = 96,
       alt = paste(
         "Scatterplot of schools in Board A, with the selected background measure on",
         "the horizontal axis and achievement percentage on the vertical axis. Each",
@@ -1311,7 +1410,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       )
     )
     output$plot_b <- shiny::renderPlot(
-      draw_board(input$b, rel_board_b, input$a, rel_board_a, clicked_board_b_id()), res = 96,
+      draw_board(input$b, rel_board_b, input$a, rel_board_a, clicked_board_b_id(), point_shape = 23L), res = 96,
       alt = paste(
         "Scatterplot of schools in Board B, with the selected background measure on",
         "the horizontal axis and achievement percentage on the vertical axis. Each",
@@ -1325,8 +1424,9 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       z <- board_rows()
       sel <- z[z$board_number %in% board_id & as.character(z$school_number) == as.character(sel_id), , drop = FALSE]
       if (!nrow(sel)) return(NULL)
-      sel$hover_x <- sel[[input$axis]]
-      near <- shiny::nearPoints(sel, h, xvar = "hover_x", yvar = "result",
+      sel$x <- sel[[input$axis]]
+      sel$y <- sel$result
+      near <- shiny::nearPoints(sel, h, xvar = "x", yvar = "y",
                                 threshold = 12, maxpoints = 1)
       if (!nrow(near)) return(NULL)
       left_px <- h$coords_css$x
@@ -1342,7 +1442,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
         shiny::tags$div(class = "r3-hover-tooltip-meta", near$board_name[1]),
         shiny::tags$div(
           sprintf("%s: %.1f%% | %s: %.1f%%",
-                  rel_name(input$axis), near$hover_x[1], test_name(), near$result[1])
+                  rel_name(input$axis), near$x[1], test_name(), near$y[1])
         )
       )
     }
@@ -1408,8 +1508,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       s <- gaps()
       latest <- tail(s[is.finite(s$Gap), , drop = FALSE], 1)
       count_note <- if (nrow(latest) == 1L) {
-        sprintf(" — in %s: %s lower vs %s higher schools",
-                fmt_year_short_ascii(latest$Year),
+        sprintf(" - in %s: %s lower vs %s higher schools",
+                rel_year_short_ascii(latest$Year),
                 format(latest$Lower_n, big.mark = ","),
                 format(latest$Higher_n, big.mark = ","))
       } else {
@@ -1467,19 +1567,19 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       first_v <- head(s, 1)
       if (abs(v$Gap) < .05) {
         return(shiny::span(
-          bold(fmt_year_short_ascii(v$Year)), ": ", bold(test_name()),
+          bold(rel_year_short_ascii(v$Year)), ": ", bold(test_name()),
           " medians matched between the two groups (0.0 pp gap)."
         ))
       }
       
       earlier_note <- if (nrow(s) >= 2L && !identical(first_v$Year, v$Year)) {
-        sprintf(" (compared with %+.1f pp in %s).", first_v$Gap, fmt_year_short_ascii(first_v$Year))
+        sprintf(" (compared with %+.1f pp in %s).", first_v$Gap, rel_year_short_ascii(first_v$Year))
       } else {
         "."
       }
 
       shiny::span(
-        "In ", shiny::tags$strong(fmt_year_short_ascii(v$Year), .noWS = "after"),
+        "In ", shiny::tags$strong(rel_year_short_ascii(v$Year), .noWS = "after"),
         ", for ", shiny::tags$strong(test_name(), .noWS = "after"),
         ", the higher ", bold(rel_name(input$bg)), " group differed by ",
         slope_badge(v$Gap, sprintf("%+.1f pp", v$Gap)),
@@ -1515,8 +1615,8 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       s <- gaps()
       ok <- is.finite(s$Gap)
       if (!any(ok)) return(rel_blank("No comparable results for these cutoffs."))
-      
-      x <- seq_len(nrow(s))
+
+      s$x <- seq_len(nrow(s))
       scope_label <- scope_label_text(input$region, "All Ontario")
       lower_col <- rel_board_a
       higher_col <- rel_board_b
@@ -1525,144 +1625,205 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
 
       starts <- c(TRUE, !head(ok, -1)) |
         (input$bg == "pct_low_income" & s$Year == "2022-2023")
-      seg <- cumsum(starts)
+      s$seg <- cumsum(starts)
+      s_ok <- s[ok, , drop = FALSE]
 
-      old_par <- graphics::par(no.readonly = TRUE)
-      on.exit(graphics::par(old_par), add = TRUE)
-      graphics::layout(matrix(c(1, 2, 3), ncol = 1), heights = c(1.25, 1.0, 0.95))
+      x_limits <- c(0.55, nrow(s) + 0.45)
+      x_labels <- rel_year_short_ascii(s$Year)
+
+      add_context_layers <- function(p, ymin, ymax, show_labels = FALSE) {
+        if (length(covid_spots) == 2L) {
+          p <- p +
+            ggplot2::annotate(
+              "rect",
+              xmin = covid_spots[1] - 0.35, xmax = covid_spots[2] + 0.35,
+              ymin = ymin, ymax = ymax,
+              fill = "#DCE5DF", alpha = 0.35
+            )
+          if (isTRUE(show_labels)) {
+            p <- p +
+              ggplot2::annotate(
+                "text", x = mean(covid_spots), y = 7, label = "no new test*",
+                colour = ATLAS_PALETTE$ink_muted, size = 3.1
+              )
+          }
+        }
+        if (!is.na(brk) && brk > 1L) {
+          p <- p +
+            ggplot2::geom_vline(
+              xintercept = brk - 0.5,
+              colour = "#86958C", linetype = "dotted", linewidth = 0.75
+            )
+          if (isTRUE(show_labels)) {
+            p <- p +
+              ggplot2::annotate(
+                "text", x = brk - 0.42, y = 99, label = "source change**",
+                hjust = 0, vjust = 0.5, colour = ATLAS_PALETTE$ink_muted, size = 3.0
+              )
+          }
+        }
+        p
+      }
 
       # --- Panel 1: Each group's median over time (0-100%) ---
-      # Explicit cex = 1 overrides R's automatic 0.66 shrink when layout() has >= 3 rows.
-      graphics::par(family = "sans", cex = 1, mar = c(1.3, 4.8, 2.4, 1.4), mgp = c(3.0, .7, 0))
-      graphics::plot(
-        x, s$Lower, type = "n", xaxt = "n", yaxt = "n", xlab = "",
-        ylab = "Group median (%)",
-        main = paste0(test_name(), " | ", scope_label),
-        cex.main = 1.05, cex.lab = .94, bty = "l",
-        xlim = c(0.6, nrow(s) + 0.4), ylim = c(0, 104)
-      )
-      yt1 <- seq(0, 100, 25)
-      graphics::abline(h = yt1, col = "#EFF3F0", lwd = .8)
-      graphics::axis(2, at = yt1, labels = paste0(yt1, "%"), las = 1, cex.axis = .88)
-      graphics::axis(1, at = x, labels = FALSE, tcl = -0.3)
+      lo_above <- s_ok$Lower >= s_ok$Higher
+      s_ok$lo_vjust <- ifelse(lo_above, -0.8, 1.8)
+      s_ok$hi_vjust <- ifelse(lo_above, 1.8, -0.8)
 
-      if (length(covid_spots) == 2L) {
-        graphics::rect(covid_spots[1] - 0.35, 0, covid_spots[2] + 0.35, 104,
-                       col = grDevices::adjustcolor("#DCE5DF", alpha.f = .35), border = NA)
-        graphics::text(mean(covid_spots), 7, "no new test*", col = "#536A64", cex = .84)
-      }
-      if (!is.na(brk) && brk > 1L) {
-        graphics::abline(v = brk - 0.5, col = "#86958C", lty = 3, lwd = 1.2)
-        graphics::text(brk - 0.42, 98, "source change**", adj = c(0, 0.5), col = "#536A64", cex = .82)
-      }
+      p1 <- ggplot2::ggplot(s_ok, ggplot2::aes(x = .data$x))
+      p1 <- add_context_layers(p1, 0, 108, show_labels = TRUE)
+      p1 <- p1 +
+        ggplot2::geom_line(
+          ggplot2::aes(y = .data$Lower, group = .data$seg),
+          colour = lower_col, linewidth = 1.15
+        ) +
+        ggplot2::geom_line(
+          ggplot2::aes(y = .data$Higher, group = .data$seg),
+          colour = higher_col, linewidth = 1.15
+        ) +
+        ggplot2::geom_point(
+          ggplot2::aes(y = .data$Lower),
+          shape = 21L, fill = lower_col, colour = "#FFFFFF", stroke = 0.9, size = 3.2
+        ) +
+        ggplot2::geom_point(
+          ggplot2::aes(y = .data$Higher),
+          shape = 23L, fill = higher_col, colour = "#FFFFFF", stroke = 0.9, size = 3.2
+        ) +
+        ggplot2::geom_text(
+          ggplot2::aes(y = .data$Lower, label = sprintf("%.0f%%", .data$Lower), vjust = .data$lo_vjust),
+          colour = lower_col, fontface = "bold", size = 3.1
+        ) +
+        ggplot2::geom_text(
+          ggplot2::aes(y = .data$Higher, label = sprintf("%.0f%%", .data$Higher), vjust = .data$hi_vjust),
+          colour = higher_col, fontface = "bold", size = 3.1
+        ) +
+        ggplot2::scale_x_continuous(breaks = s$x, labels = x_labels, limits = x_limits, expand = c(0, 0)) +
+        ggplot2::scale_y_continuous(
+          breaks = seq(0, 100, 25),
+          labels = function(v) paste0(v, "%"),
+          limits = c(0, 108),
+          expand = c(0, 0)
+        ) +
+        ggplot2::labs(
+          title = paste0(test_name(), " | ", scope_label),
+          x = NULL,
+          y = "Group median (%)"
+        ) +
+        theme_atlas(base_size = 11) +
+        ggplot2::theme(
+          panel.grid.major.x = ggplot2::element_blank(),
+          axis.text.x = ggplot2::element_blank(),
+          axis.ticks.x = ggplot2::element_blank(),
+          plot.margin = ggplot2::margin(6, 10, 4, 8)
+        )
 
-      for (g in unique(seg[ok])) {
-        use <- which(ok & seg == g)
-        if (length(use) > 1) {
-          graphics::lines(x[use], s$Lower[use], col = lower_col, lwd = 2.6)
-          graphics::lines(x[use], s$Higher[use], col = higher_col, lwd = 2.6)
-        }
-      }
-      graphics::points(x[ok], s$Lower[ok], pch = 21, bg = lower_col, col = "#FFFFFF", lwd = 1.3, cex = 1.4)
-      graphics::points(x[ok], s$Higher[ok], pch = 23, bg = higher_col, col = "#FFFFFF", lwd = 1.3, cex = 1.4)
+      # --- Panel 2: Subtracted gap (Higher minus Lower, neutral dark ink + shape) ---
+      yrange <- range(c(0, s_ok$Gap))
+      pad <- max(3, diff(yrange) * 0.30)
+      ylim2 <- yrange + c(-pad, pad)
+      s_ok$gap_shape <- ifelse(s_ok$Gap > 0, 24L, ifelse(s_ok$Gap < 0, 25L, 21L))
+      s_ok$gap_vjust <- ifelse(s_ok$Gap >= 0, -0.9, 1.9)
 
-      lo_above <- s$Lower[ok] >= s$Higher[ok]
-      graphics::text(x[ok], s$Lower[ok], labels = sprintf("%.0f%%", s$Lower[ok]),
-                     pos = ifelse(lo_above, 3, 1), offset = 0.55, cex = .85, font = 2, col = lower_col)
-      graphics::text(x[ok], s$Higher[ok], labels = sprintf("%.0f%%", s$Higher[ok]),
-                     pos = ifelse(lo_above, 1, 3), offset = 0.55, cex = .85, font = 2, col = higher_col)
-
-      # --- Panel 2: Subtracted gap (Higher minus Lower, in pp) ---
-      yrange <- range(c(0, s$Gap[ok]))
-      pad <- max(3, diff(yrange) * .28)
-      graphics::par(family = "sans", cex = 1, mar = c(1.3, 4.8, 1.6, 1.4), mgp = c(3.0, .7, 0))
-      graphics::plot(
-        x, s$Gap, type = "n", xaxt = "n", xlab = "",
-        ylab = "Gap: higher - lower (pp)",
-        main = "Subtracted gap (higher group minus lower group)",
-        cex.main = .96, cex.lab = .92, cex.axis = .88, bty = "l",
-        xlim = c(0.6, nrow(s) + 0.4),
-        ylim = yrange + c(-pad, pad)
-      )
-      yt2 <- pretty(yrange + c(-pad * 0.5, pad * 0.5), n = 4)
-      graphics::abline(h = yt2, col = "#EFF3F0", lwd = .8)
-      graphics::axis(1, at = x, labels = FALSE, tcl = -0.3)
-      graphics::abline(h = 0, col = "#536A64", lty = 2, lwd = 1.3)
-      graphics::text(0.65, 0, "0 pp (no gap)", adj = c(0, -0.45), col = "#536A64", cex = .82)
-
-      if (length(covid_spots) == 2L) {
-        graphics::rect(covid_spots[1] - 0.35, yrange[1] - pad, covid_spots[2] + 0.35, yrange[2] + pad,
-                       col = grDevices::adjustcolor("#DCE5DF", alpha.f = .35), border = NA)
-      }
-      if (!is.na(brk) && brk > 1L) {
-        graphics::abline(v = brk - 0.5, col = "#86958C", lty = 3, lwd = 1.2)
-      }
-
-      for (g in unique(seg[ok])) {
-        use <- which(ok & seg == g)
-        if (length(use) > 1) {
-          graphics::lines(x[use], s$Gap[use], col = "#263D32", lwd = 2.4)
-        }
-      }
-      graphics::points(
-        x[ok], s$Gap[ok], pch = 21,
-        bg = ifelse(s$Gap[ok] >= 0, "#15803D", "#DC2626"),
-        col = "#FFFFFF", lwd = 1.3, cex = 1.4
-      )
-      lbl_pos <- ifelse(s$Gap[ok] >= 0, 3, 1)
-      graphics::text(
-        x[ok], s$Gap[ok],
-        labels = sprintf("%+.1f", s$Gap[ok]),
-        pos = lbl_pos, offset = 0.6, cex = .86, font = 2,
-        col = ifelse(s$Gap[ok] >= 0, "#15803D", "#DC2626")
-      )
+      p2 <- ggplot2::ggplot(s_ok, ggplot2::aes(x = .data$x, y = .data$Gap))
+      p2 <- add_context_layers(p2, ylim2[1], ylim2[2], show_labels = FALSE)
+      p2 <- p2 +
+        ggplot2::geom_hline(
+          yintercept = 0, colour = ATLAS_PALETTE$ink_muted,
+          linetype = "dashed", linewidth = 0.65
+        ) +
+        ggplot2::annotate(
+          "text", x = 0.62, y = 0, label = "0 pp (no gap)",
+          hjust = 0, vjust = -0.45, colour = ATLAS_PALETTE$ink_muted, size = 3.1
+        ) +
+        ggplot2::geom_line(
+          ggplot2::aes(group = .data$seg),
+          colour = ATLAS_PALETTE$ink, linewidth = 1.1
+        ) +
+        ggplot2::geom_point(
+          ggplot2::aes(shape = .data$gap_shape),
+          fill = ATLAS_PALETTE$ink, colour = "#FFFFFF", stroke = 0.85, size = 3.1
+        ) +
+        ggplot2::scale_shape_identity() +
+        ggplot2::geom_text(
+          ggplot2::aes(label = sprintf("%+.1f", .data$Gap), vjust = .data$gap_vjust),
+          colour = ATLAS_PALETTE$ink, fontface = "bold", size = 3.1
+        ) +
+        ggplot2::scale_x_continuous(breaks = s$x, labels = x_labels, limits = x_limits, expand = c(0, 0)) +
+        ggplot2::scale_y_continuous(limits = ylim2, expand = c(0, 0)) +
+        ggplot2::labs(
+          title = "Subtracted gap (higher group minus lower group)",
+          x = NULL,
+          y = "Gap: higher - lower (pp)"
+        ) +
+        theme_atlas(base_size = 11) +
+        ggplot2::theme(
+          panel.grid.major.x = ggplot2::element_blank(),
+          axis.text.x = ggplot2::element_blank(),
+          axis.ticks.x = ggplot2::element_blank(),
+          plot.margin = ggplot2::margin(6, 10, 4, 8)
+        )
 
       # --- Panel 3: Reporting school count in each group (grouped bars) ---
-      max_n <- max(c(s$Lower_n[ok], s$Higher_n[ok], 1), na.rm = TRUE)
+      max_n <- max(c(s_ok$Lower_n, s_ok$Higher_n, 1), na.rm = TRUE)
       ymax_n <- max_n * 1.28
-      graphics::par(family = "sans", cex = 1, mar = c(3.2, 4.8, 1.7, 1.4), mgp = c(3.0, .7, 0))
-      graphics::plot(
-        x, rep(0, length(x)), type = "n", xaxt = "n", yaxt = "n", xlab = "",
-        ylab = "Schools (#)",
-        main = "Reporting schools in each group",
-        cex.main = .96, cex.lab = .92, bty = "l",
-        xlim = c(0.6, nrow(s) + 0.4),
-        ylim = c(0, ymax_n), yaxs = "i"
-      )
-      yt3 <- pretty(c(0, max_n), n = 3)
-      yt3 <- yt3[yt3 >= 0 & yt3 <= ymax_n]
-      graphics::abline(h = yt3, col = "#EFF3F0", lwd = .8)
-      graphics::axis(2, at = yt3, labels = format(yt3, big.mark = ",", trim = TRUE), las = 1, cex.axis = .88)
-      graphics::axis(1, at = x, labels = fmt_year_short_ascii(s$Year), cex.axis = .92)
-
-      if (length(covid_spots) == 2L) {
-        graphics::rect(covid_spots[1] - 0.35, 0, covid_spots[2] + 0.35, ymax_n,
-                       col = grDevices::adjustcolor("#DCE5DF", alpha.f = .35), border = NA)
-      }
-      if (!is.na(brk) && brk > 1L) {
-        graphics::abline(v = brk - 0.5, col = "#86958C", lty = 3, lwd = 1.2)
-      }
-
       bar_w <- 0.24
       bar_gap <- 0.02
-      graphics::rect(
-        x[ok] - bar_w - bar_gap, 0, x[ok] - bar_gap, s$Lower_n[ok],
-        col = lower_col, border = NA
+      bars_df <- rbind(
+        data.frame(
+          xmin = s_ok$x - bar_w - bar_gap,
+          xmax = s_ok$x - bar_gap,
+          tx = s_ok$x - bar_w / 2 - bar_gap,
+          n = s_ok$Lower_n,
+          fill = lower_col,
+          stringsAsFactors = FALSE
+        ),
+        data.frame(
+          xmin = s_ok$x + bar_gap,
+          xmax = s_ok$x + bar_w + bar_gap,
+          tx = s_ok$x + bar_w / 2 + bar_gap,
+          n = s_ok$Higher_n,
+          fill = higher_col,
+          stringsAsFactors = FALSE
+        )
       )
-      graphics::rect(
-        x[ok] + bar_gap, 0, x[ok] + bar_w + bar_gap, s$Higher_n[ok],
-        col = higher_col, border = NA
-      )
-      graphics::text(
-        x[ok] - bar_w / 2 - bar_gap, s$Lower_n[ok],
-        labels = format(s$Lower_n[ok], big.mark = ",", trim = TRUE),
-        pos = 3, offset = 0.3, cex = .82, font = 2, col = lower_col, xpd = NA
-      )
-      graphics::text(
-        x[ok] + bar_w / 2 + bar_gap, s$Higher_n[ok],
-        labels = format(s$Higher_n[ok], big.mark = ",", trim = TRUE),
-        pos = 3, offset = 0.3, cex = .82, font = 2, col = higher_col, xpd = NA
-      )
+
+      p3 <- ggplot2::ggplot(bars_df)
+      p3 <- add_context_layers(p3, 0, ymax_n, show_labels = FALSE)
+      p3 <- p3 +
+        ggplot2::geom_rect(
+          ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax, ymin = 0, ymax = .data$n, fill = .data$fill),
+          colour = NA
+        ) +
+        ggplot2::scale_fill_identity() +
+        ggplot2::geom_text(
+          ggplot2::aes(x = .data$tx, y = .data$n, label = format(.data$n, big.mark = ",", trim = TRUE), colour = .data$fill),
+          vjust = -0.35, fontface = "bold", size = 3.0
+        ) +
+        ggplot2::scale_colour_identity() +
+        ggplot2::scale_x_continuous(breaks = s$x, labels = x_labels, limits = x_limits, expand = c(0, 0)) +
+        ggplot2::scale_y_continuous(labels = scales::comma, limits = c(0, ymax_n), expand = c(0, 0)) +
+        ggplot2::labs(
+          title = "Reporting schools in each group",
+          x = NULL,
+          y = "Schools (#)"
+        ) +
+        theme_atlas(base_size = 11) +
+        ggplot2::theme(
+          panel.grid.major.x = ggplot2::element_blank(),
+          plot.margin = ggplot2::margin(6, 10, 6, 8)
+        )
+
+      requireNamespace("gtable", quietly = TRUE)
+      g1 <- ggplot2::ggplotGrob(p1)
+      g2 <- ggplot2::ggplotGrob(p2)
+      g3 <- ggplot2::ggplotGrob(p3)
+      g <- rbind(g1, g2, g3, size = "last")
+      panels <- g$layout$t[g$layout$name == "panel"]
+      if (length(panels) == 3L) {
+        g$heights[panels] <- grid::unit(c(1.25, 1.0, 0.95), "null")
+      }
+      grid::grid.newpage()
+      grid::grid.draw(g)
     }, res = 96, alt = paste(
       "Three-panel chart: top panel shows annual median achievement for the lower-share",
       "and higher-share school groups; middle panel shows the subtracted gap (higher minus",
@@ -1674,17 +1835,17 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       notes <- list(
         shiny::tags$p(
           class = "atlas-footnote mt-1 mb-1",
-          shiny::tags$strong("* No new test (2019–20 & 2020–21): "),
+          shiny::tags$strong("* No new test (2019-20 & 2020-21): "),
           "Provincial EQAO assessments were paused during the COVID-19 pandemic, so those two years are omitted."
         )
       )
       if (identical(input$bg, "pct_low_income")) {
         notes[[2]] <- shiny::tags$p(
           class = "atlas-footnote mt-0 mb-2",
-          shiny::tags$strong("** Source change (2022–23): "),
-          "You may notice a sharp jump in how many schools fall into the lower vs. higher group starting in 2022–23 ",
-          "(more schools below the left cutoff and fewer above the right cutoff). This is expected—not a data error. ",
-          "In 2022–23, Ontario switched school low-income estimates from the 2016 Census to the 2021 Census, ",
+          shiny::tags$strong("** Source change (2022-23): "),
+          "You may notice a sharp jump in how many schools fall into the lower vs. higher group starting in 2022-23 ",
+          "(more schools below the left cutoff and fewer above the right cutoff). This is expected - not a data error. ",
+          "In 2022-23, Ontario switched school low-income estimates from the 2016 Census to the 2021 Census, ",
           "which measured 2020 incomes when temporary COVID-19 benefits lowered reported low-income percentages province-wide ",
           "(shifting the typical school from ~15% to ~10%). Because the measurement ruler changed, compare trends within each side of the dotted line rather than across it."
         )
@@ -1694,7 +1855,7 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
     
     output$time_table <- shiny::renderTable({
       s <- gaps()
-      s$Year <- fmt_year_short_ascii(s$Year)
+      s$Year <- rel_year_short_ascii(s$Year)
       names(s) <- c("Year", "Lower: schools", "Higher: schools",
                     "Lower median (%)", "Higher median (%)", "Gap (pp)")
       s

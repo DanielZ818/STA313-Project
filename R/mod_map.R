@@ -111,10 +111,7 @@ MAP_CLASS_FILLS <- setNames(
 
 # The two background measures Figure 1 can colour by:
 # column name in atlas_data$schools = label shown to users.
-MAP_MEASURES <- c(
-  pct_low_income    = "Low-income share",
-  pct_no_credential = "Parents: no credential"
-)
+MAP_MEASURES <- ATLAS_MEASURE_SHORT_LABELS[c("pct_low_income", "pct_no_credential")]
 
 # Matching column prefix in map_points(): "low_income" gives low_income
 # (the 0-1 value) and low_income_fill (its colour).
@@ -281,14 +278,13 @@ map_points_from_schools <- function(schools) {
       latitude     = .data$latitude,
       longitude    = .data$longitude,
 
-      # Enrolment text for the detail card. Suppressed ("SP") and unavailable
-      # both read "Enrolment not reported". %in% (not ==) so a missing status
-      # also counts as "not reported" instead of giving NA.
-      enrolment_text = if_else(
-        .data$enrolment_status %in% "reported" & !is.na(.data$enrolment),
-        paste(fmt_enrolment(.data$enrolment, .data$enrolment_status),
-              "students enrolled"),
-        "Enrolment not reported"
+      # Enrolment text for the detail card. Distinguish suppressed ("SP") from
+      # unavailable records consistently with Compare and Matcher.
+      enrolment_text = case_when(
+        .data$enrolment_status %in% "reported" & !is.na(.data$enrolment) ~
+          paste(fmt_enrolment(.data$enrolment, .data$enrolment_status), "students enrolled"),
+        .data$enrolment_status %in% "suppressed" ~ "Enrolment: Suppressed (SP)",
+        TRUE ~ "Enrolment: No data"
       ),
 
       # The two measures, kept on the 0-1 scale (NA = not reported)
@@ -501,7 +497,7 @@ map_cluster_icon_js <- function() {
 map_explore_ui <- function(ns) {
   div(
     class = "atlas-map-explore",
-    div(class = "atlas-kicker", "FIGURE 1 / FIND A SCHOOL"),
+    div(class = "atlas-kicker", "STEP 1 / FIND A SCHOOL"),
     h2(class = "atlas-map-explore-title", "Explore schools"),
     p(
       class = "atlas-next-step",
@@ -623,7 +619,7 @@ map_detail_card <- function(ns, school, table, year) {
       class = "atlas-map-detail-header",
       div(class = "atlas-map-info-label", "Selected school"),
       actionButton(
-        ns("clear_selection"), "X",   # X clears the selection; aria-label gives the full meaning
+        ns("clear_selection"), HTML("&times;"),   # clears the selection; aria-label gives the full meaning
         class = "atlas-map-detail-close",
         `aria-label` = "Clear selected school"   # read out by screen readers
       )
@@ -1090,7 +1086,7 @@ mod_map_server <- function(id, app_state, atlas_data) {
 
     output$footnote <- renderText({
       paste0(
-        "Board median: same level and year. | Ontario school records, ",
+        "Ontario school records, ",
         fmt_year_short_ascii(app_state$year), "."
       )
     })

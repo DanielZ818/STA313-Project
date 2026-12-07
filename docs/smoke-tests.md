@@ -31,12 +31,12 @@
 
 ## Relationships
 
-- Action: Open Explore, choose Explore Ontario, change Geographic scope between All Ontario and a board, and hover a scatterplot point.
-  Expected: The Explore step and question-driven title are visible; the plot title updates its scope and school count, the overall trend line remains visible, and the hover text identifies the school and both percentages.
-- Action: Click an Ontario scatterplot point, then move the pointer away from the plot.
-  Expected: The selected school's name, board, background percentage, and achievement percentage remain visible in the detail panel.
-- Action: Open Compare boards and inspect the aligned board-indicator dot plot, then hover points in each achievement panel.
-  Expected: The board-indicator plot uses one shared 0-100% scale with blue/orange Board A/B markers and connectors; both achievement panels use the same axes, show their own OLS line and school count, and display the hovered school's name, background percentage, and assessment percentage.
+- Action: Open Explore, confirm the elementary-only scope note, switch Geographic scope between All Ontario and a board, click an Ontario scatterplot point, and hover over that highlighted point.
+  Expected: The Explore step, elementary-only note, and question-driven title are visible; the plot title updates its scope and school count, the overall trend line remains visible, clicking highlights the school with a high-contrast white-filled dark ring, and hovering over the highlighted point shows the school's name, board, background percentage, and achievement percentage.
+- Action: Open Compare boards, inspect the aligned board-indicator dot plot, change the Horizontal axis control away from the top Group schools by measure, and click/hover points in each achievement panel.
+  Expected: The board-indicator plot uses one shared 0-100% scale with blue circle / orange diamond Board A/B markers, connectors, and non-clipped right-aligned medians; an inline note clarifies that coloured dots/trends still reflect the top range when axes differ; both achievement panels share axes, display Board A circles and Board B diamonds, and show tooltips on clicked points.
+- Action: Open Gaps over time and adjust the lower/higher cutoff handles.
+  Expected: Panel 1 and Panel 3 use blue/orange for lower/higher groups, while Panel 2 uses neutral dark ink with upward/downward triangles relative to 0 pp (no red/green).
 
 ## Rendering and responsive checks
 
