@@ -25,10 +25,13 @@ ATLAS_PALETTE <- list(
   ink          = "#203F3B",
   ink_strong   = "#21413C",
   ink_muted    = "#536A64",
+  # UI theme accent (original report.pdf forest teal), kept separate from
+  # School A / School B data encodings so blue always means School A.
+  accent       = "#206B62",
   # School identity colours: blue/orange remain stable across comparisons.
   school_a     = "#0072B2", # Okabe-Ito blue: School A / Board A
   school_b     = "#E69F00", # Okabe-Ito orange: School B / Board B
-  focus        = "#CC79A7", # Selected subgroup in Relationships
+  focus        = "#D55E00", # Okabe-Ito vermilion: high-contrast highlighted subgroup in Relationships
   canvas       = "#F4F6F1", # App background
   surface      = "#FFFFFF", # Cards & panels
   surface_tint = "#EDF3EE",
@@ -98,8 +101,8 @@ atlas_bs_theme <- function() {
     version = 5L,
     bg = ATLAS_PALETTE$canvas,
     fg = ATLAS_PALETTE$ink,
-    primary = ATLAS_PALETTE$school_a,
-    secondary = ATLAS_PALETTE$school_b,
+    primary = ATLAS_PALETTE$accent,
+    secondary = ATLAS_PALETTE$ink_muted,
     base_font = font_google("DM Sans", local = FALSE),
     heading_font = font_google("DM Sans", local = FALSE),
     border_radius = "10px"

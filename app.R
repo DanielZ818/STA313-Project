@@ -63,15 +63,15 @@ ui <- page_fillable(
         class = "atlas-topbar-nav",
         `aria-label` = "Primary views",
         actionButton(
-          "nav_map", "Find",
+          "nav_map", "1. Find",
           class = "atlas-nav-btn is-active", `data-nav` = "map"
         ),
         actionButton(
-          "nav_compare", "Compare",
+          "nav_compare", "2. Compare",
           class = "atlas-nav-btn", `data-nav` = "compare"
         ),
         actionButton(
-          "nav_relationships", "Explore",
+          "nav_relationships", "3. Explore",
           class = "atlas-nav-btn", `data-nav` = "relationships"
         )
       )

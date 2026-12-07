@@ -8,9 +8,10 @@
   --atlas-ink: #203F3B;
   --atlas-ink-strong: #21413C;
   --atlas-ink-muted: #536A64;
+  --atlas-accent: #206B62;
   --atlas-school-a: #0072B2;
   --atlas-school-b: #E69F00;
-  --atlas-focus: #CC79A7;
+  --atlas-focus: #D55E00;
   --atlas-canvas: #F4F6F1;
   --atlas-surface: #FFFFFF;
   --atlas-surface-tint: #EDF3EE;
@@ -180,8 +181,8 @@ html, body {
 
 /* Buttons, pills, and footnotes */
 .atlas-btn-primary.btn {
-  background-color: var(--atlas-school-a);
-  border-color: var(--atlas-school-a);
+  background-color: var(--atlas-accent);
+  border-color: var(--atlas-accent);
   color: #FFFFFF;
   font-weight: 600;
   border-radius: 8px;
@@ -226,8 +227,8 @@ html, body {
 
 .atlas-pill-tab.is-active,
 .atlas-toggle-pill.is-selected {
-  background-color: var(--atlas-school-a);
-  border-color: var(--atlas-school-a);
+  background-color: var(--atlas-accent);
+  border-color: var(--atlas-accent);
   color: #FFFFFF;
 }
 
@@ -237,7 +238,7 @@ html, body {
 }
 
 .atlas-todo-slot {
-  border: 1.5px dashed var(--atlas-school-a);
+  border: 1.5px dashed var(--atlas-accent);
   background-color: var(--atlas-surface-tint);
   border-radius: 8px;
   padding: 0.9rem 1rem;
