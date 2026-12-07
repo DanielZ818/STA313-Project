@@ -55,6 +55,14 @@ test_that("map boundary styling keeps administrative lines visible beneath Ontar
   expect_equal(MAP_REFERENCE_TILE_OPTIONS$keepBuffer, 4)
 })
 
+test_that("map timeline year dots stack above the shiny slider track", {
+  css <- paste(readLines(file.path(root_dir, "www", "map.css"), warn = FALSE), collapse = "\n")
+
+  expect_match(css, "irs--shiny \\.irs-bar[[:space:]]*\\{[^}]*z-index:[[:space:]]*0;", perl = TRUE)
+  expect_match(css, "irs--shiny \\.irs-grid[[:space:]]*\\{[^}]*z-index:[[:space:]]*2;", perl = TRUE)
+  expect_match(css, "irs--shiny \\.irs-grid-pol[[:space:]]*\\{[^}]*z-index:[[:space:]]*3;", perl = TRUE)
+})
+
 test_that("formatters and binner handle 0-1 scale, NA, and SP properly", {
   expect_equal(fmt_pct(c(0.15, NA, 0)), c("15%", "No data", "0%"))
   expect_equal(fmt_pp_diff(c(-0.10, 0.05, 0, NA)), c("-10 pp", "+5 pp", "0 pp", "No data"))

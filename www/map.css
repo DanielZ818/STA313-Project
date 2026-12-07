@@ -507,13 +507,24 @@ body:has(.atlas-topbar) .atlas-map-shell {
   background: #B9C8C0;   /* the bar (start to chosen year) looks like the line */
 }
 
-/* Keep year dots crisp and uninterrupted by the slider track. */
-.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid-pol {
+/* The shiny skin gives .irs-bar z-index: 2, which paints over grid dots.
+ * Keep the track beneath the grid and the active year handle. */
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-line,
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-bar {
+  z-index: 0;
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid {
   z-index: 2;
+  pointer-events: none;
+}
+
+.atlas-map-shell .atlas-map-timeline .irs--shiny .irs-grid-pol {
+  z-index: 3;
 }
 
 .atlas-map-shell .atlas-map-timeline .irs--shiny .irs-handle {
-  z-index: 3;
+  z-index: 4;
 }
 
 /* The value bubble above the handle is not needed: the labels show the years */
