@@ -145,7 +145,7 @@ mod_matcher_ui <- function(id) {
     div(
       class = "atlas-matcher-header",
       div(
-        div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
+        div(class = "atlas-kicker", "FIGURE 2C / COMPARE SCHOOLS"),
         uiOutput(ns("workflow_title")),
         uiOutput(ns("anchor_subtitle")),
         uiOutput(ns("workflow_guidance"))
@@ -195,9 +195,15 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
       p(
         class = "atlas-next-step",
         if (identical(app_state$change_target, "A")) {
-          "Search and select any Ontario school, then confirm to use it as the source."
+          tagList(
+            tags$strong("First: "), "Search and click any Ontario school below. ",
+            tags$strong("Next: "), "Confirm to use it as the source school."
+          )
         } else {
-          "Select a row to replace the comparison school."
+          tagList(
+            tags$strong("First: "), "Toggle which background factors should match. ",
+            tags$strong("Next: "), "Click a school row below and confirm to compare."
+          )
         }
       )
     })
@@ -219,7 +225,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
             uiOutput(ns("directory_selection_summary")),
             actionButton(
               ns("confirm_directory_school"),
-              "Use selected school as source ->",
+              "Next: Use selected school as source ->",
               class = "atlas-btn-primary"
             )
           )
@@ -255,7 +261,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
           uiOutput(ns("selection_summary")),
           actionButton(
             ns("confirm_match"),
-            "Compare selected school ->",
+            "Next: Compare selected school ->",
             class = "atlas-btn-primary"
           )
         ),
@@ -528,7 +534,10 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
             name = "School",
             minWidth = 240
           ),
-          board_name = colDef(show = FALSE),
+          board_name = colDef(
+            name = "School board",
+            minWidth = 180
+          ),
           grade_range = colDef(show = FALSE),
           diff_low_income = gap_column(
             "Low-income gap", "pct_low_income"

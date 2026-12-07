@@ -30,20 +30,55 @@
   margin: 20px 0;
 }
 
-.atlas-matcher-factors .btn {
-  color: var(--atlas-ink-strong, #21413c);
-  background: #fff;
-  border: 1px solid var(--atlas-school-a, #0072b2);
-  white-space: normal;
+.atlas-matcher-factors .btn-group,
+.atlas-matcher-factors .btn-group-container-sw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
 }
 
-.atlas-matcher-factors .btn.active {
+.atlas-matcher-factors .btn-group > .btn-group {
+  margin-left: 0 !important;
+}
+
+.atlas-matcher-factors .btn {
+  margin-left: 0 !important;
+  border-radius: 8px !important;
+  padding: 0.45rem 0.9rem;
+  font-weight: 600;
+  color: var(--atlas-ink-strong, #21413c);
+  background-color: #fff;
+  border: 1.5px solid var(--atlas-accent, #206b62);
+  box-shadow: 0 1px 2px rgba(32, 63, 59, 0.08);
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.atlas-matcher-factors .btn:hover {
+  background-color: var(--atlas-highlight, #e8f0ea);
+  box-shadow: 0 2px 6px rgba(32, 63, 59, 0.14);
+  transform: translateY(-1px);
+}
+
+.atlas-matcher-factors .btn.active,
+.atlas-matcher-factors .btn[aria-pressed="true"],
+.atlas-matcher-factors .btn-check:checked + .btn {
   color: #fff;
-  background: var(--atlas-school-a, #0072b2);
+  background-color: var(--atlas-accent, #206b62);
+  border-color: var(--atlas-accent, #206b62);
+}
+
+.atlas-matcher-factors .btn.active:hover,
+.atlas-matcher-factors .btn[aria-pressed="true"]:hover,
+.atlas-matcher-factors .btn-check:checked + .btn:hover {
+  color: #fff;
+  background-color: var(--atlas-ink-strong, #21413c);
+  border-color: var(--atlas-ink-strong, #21413c);
 }
 
 .atlas-matcher-factors .btn:focus-visible {
-  outline: 3px solid var(--atlas-school-b, #e69f00);
+  outline: 3px solid var(--atlas-ink-strong, #21413c);
   outline-offset: 2px;
 }
 
