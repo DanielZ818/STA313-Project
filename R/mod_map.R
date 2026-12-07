@@ -125,6 +125,10 @@ MAP_MEASURE_COLUMNS <- c(
 
 # Ontario's bounding box (lng/lat), used for the province view.
 MAP_ONTARIO_BOUNDS <- list(lng1 = -95.16, lat1 = 41.68, lng2 = -74.34, lat2 = 56.86)
+MAP_ONTARIO_FILL_OPACITY <- 0.65
+MAP_ONTARIO_OUTLINE_WEIGHT <- 1.5
+MAP_ONTARIO_OUTLINE_COLOUR <- "#75817B"
+MAP_REFERENCE_TILE_OPTIONS <- list(updateWhenIdle = FALSE, keepBuffer = 4L)
 
 # Zoom level (about city-district scale) where clusters break into single dots.
 MAP_DOTS_ZOOM <- 12
@@ -711,14 +715,21 @@ mod_map_server <- function(id, app_state, atlas_data) {
         addMapPane("selected_school", zIndex = 450) |>
         # Esri's light grey canvas works without an API key (CARTO's tiles
         # now need one). Its labels come as a separate layer.
-        addProviderTiles(providers$Esri.WorldGrayCanvas) |>
+        addProviderTiles(
+          providers$Esri.WorldGrayCanvas,
+          options = do.call(tileOptions, MAP_REFERENCE_TILE_OPTIONS)
+        ) |>
         addTiles(
           urlTemplate = paste0(
             "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/",
             "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
           ),
           attribution = "",
-          options = tileOptions(pane = "place_labels", maxNativeZoom = 16)
+          options = tileOptions(
+            pane = "place_labels", maxNativeZoom = 16,
+            updateWhenIdle = MAP_REFERENCE_TILE_OPTIONS$updateWhenIdle,
+            keepBuffer = MAP_REFERENCE_TILE_OPTIONS$keepBuffer
+          )
         )
 
       # Ontario as a pale cream shape with a thin grey border. Daniel's
@@ -733,8 +744,10 @@ mod_map_server <- function(id, app_state, atlas_data) {
       map |>
         addPolygons(
           lng = outline$lng, lat = outline$lat,
-          fillColor = ATLAS_PALETTE$map_ontario, fillOpacity = 0.85,
-          color = "#9AA39E", weight = 1,
+          fillColor = ATLAS_PALETTE$map_ontario,
+          fillOpacity = MAP_ONTARIO_FILL_OPACITY,
+          color = MAP_ONTARIO_OUTLINE_COLOUR,
+          weight = MAP_ONTARIO_OUTLINE_WEIGHT,
           options = pathOptions(pane = "ontario_outline", interactive = FALSE)
         ) |>
         fitBounds(

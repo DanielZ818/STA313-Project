@@ -6,6 +6,8 @@
   Expected: The Find step and next-action instruction are visible; both colour controls remain reachable, the key explains cluster medians in province view and individual values after zooming, and the timeline track stays behind each year marker.
 - Action: Repeat at 1440 x 900, then search for a school and open each board, type, and level dropdown.
   Expected: The controls and dropdown choices remain usable, the key stays visible, and searching selects the school and opens its detail card.
+- Action: Zoom into the map and pan across several municipalities, including a drag that exposes previously unseen tiles.
+  Expected: Administrative boundary lines remain visible through Ontario's fill; newly exposed basemap tiles update during the drag without a large blurry or empty patch remaining after the pan ends.
 
 ## Matcher
 
