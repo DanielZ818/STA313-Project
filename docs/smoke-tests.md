@@ -11,6 +11,8 @@
 
 ## Matcher
 
+- Action: From Compare, click Change on School A, search the source-school directory, inspect school/board/type/grade/enrolment/background columns, and select a school.
+  Expected: The directory is alphabetized by school name by default and supports search, sorting, and paging; confirming replaces School A and returns to Compare while School B stays unchanged.
 - Action: From Compare, choose Change for School B, toggle one or more background factors, select a ranked match, and click Compare selected school.
   Expected: The table updates its visible gap columns and eligible count; the selected school replaces School B and the app returns to Compare.
 - Action: Repeat with Change for School A.

@@ -51,6 +51,14 @@
   overflow-x: auto;
 }
 
+.atlas-school-directory {
+  max-width: 100%;
+}
+
+.atlas-school-directory .rt-table {
+  overflow-x: auto;
+}
+
 @media (max-width: 768px) {
   .atlas-matcher-header {
     flex-direction: column;

@@ -4,6 +4,7 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
   library(reactable)
+  library(scales)
 })
 root_dir <- if (dir.exists("R")) "." else "../.."
 source(file.path(root_dir, "R/00_config.R"))
@@ -67,6 +68,31 @@ test_that("matcher returns no rows for unusable factor selections or anchor data
   expect_equal(nrow(rank_similar_schools(fixture, "does-not-exist", "2024-2025")), 0L)
 })
 
+test_that("source school directory is year-filtered and alphabetized by name", {
+  schools <- tibble(
+    school_number = c("2", "1", "3"),
+    school_name = c("Zeta School", "Alpha School", "Apex School"),
+    board_name = c("Board Z", "Board A", "Board A"),
+    school_type = c("Public", "Catholic", "Public"),
+    school_level = c("Secondary", "Elementary", "Elementary"),
+    grade_range = c("9-12", "JK-6", "JK-8"),
+    year = c("2024-2025", "2024-2025", "2023-2024"),
+    enrolment = c(200, 150, 100),
+    enrolment_status = c("reported", "reported", "reported"),
+    pct_low_income = c(.2, .1, .3),
+    pct_no_credential = c(.4, .2, .5),
+    pct_not_english = c(.1, .05, .2)
+  )
+
+  directory <- school_directory_rows(schools, "2024-2025")
+  expect_equal(directory$school_number, c("1", "2"))
+  expect_equal(directory$school_name, c("Alpha School", "Zeta School"))
+  expect_equal(directory$board_name, c("Board A", "Board Z"))
+  expect_equal(directory$school_type, c("Catholic", "Public"))
+  expect_equal(directory$enrolment, c("150", "200"))
+  expect_equal(directory$low_income, c("10%", "20%"))
+})
+
 
 make_matcher_data <- function() {
   schools <- tibble(
@@ -74,6 +100,7 @@ make_matcher_data <- function() {
     school_name = c("Anchor", "Same"), board_number = rep("B1", 2),
     board_name = rep("Board 1", 2), school_type = rep("Public", 2),
     school_level = rep("Elementary", 2), grade_range = rep("JK-6", 2),
+    enrolment = c(100, 120), enrolment_status = rep("reported", 2),
     pct_low_income = c(.10, .10), pct_no_credential = c(.20, .20),
     pct_not_english = c(.30, .30)
   )
@@ -111,6 +138,44 @@ test_that("matcher confirmation replaces either school and returns to compare", 
       }
     })
   }
+})
+
+test_that("source-school directory selection replaces School A and keeps School B", {
+  data <- make_matcher_data()
+  state <- reactiveValues(
+    active_view = "match", view_history = "compare", year = "2024-2025",
+    school_a_id = "anchor", school_b_id = "same", change_target = "A"
+  )
+
+  testServer(mod_matcher_server, args = list(id = "match", app_state = state, atlas_data = data), {
+    expect_true(is.list(output$workflow))
+    expect_true(is.character(output$school_directory))
+    session$setInputs(`school_directory__reactable__selected` = 2L)
+    session$setInputs(confirm_directory_school = 1)
+    session$flushReact()
+    expect_equal(state$school_a_id, "same")
+    expect_equal(state$school_b_id, "same")
+    expect_equal(state$active_view, "compare")
+  })
+})
+
+test_that("source-school directory selection replaces School A and keeps School B", {
+  data <- make_matcher_data()
+  state <- reactiveValues(
+    active_view = "match", view_history = "compare", year = "2024-2025",
+    school_a_id = "anchor", school_b_id = "same", change_target = "A"
+  )
+
+  testServer(mod_matcher_server, args = list(id = "match", app_state = state, atlas_data = data), {
+    expect_true(is.list(output$workflow))
+    expect_true(is.character(output$school_directory))
+    session$setInputs(`school_directory__reactable__selected` = 2L)
+    session$setInputs(confirm_directory_school = 1)
+    session$flushReact()
+    expect_equal(state$school_a_id, "same")
+    expect_equal(state$school_b_id, "same")
+    expect_equal(state$active_view, "compare")
+  })
 })
 
 

@@ -118,6 +118,24 @@ rank_similar_schools <- function(
     )
 }
 
+school_directory_rows <- function(schools, year) {
+  schools |>
+    filter(.data$year == .env$year) |>
+    arrange(tolower(.data$school_name), .data$school_number) |>
+    transmute(
+      school_number = as.character(.data$school_number),
+      school_name = .data$school_name,
+      board_name = .data$board_name,
+      school_type = .data$school_type,
+      school_level = .data$school_level,
+      grade_range = .data$grade_range,
+      enrolment = fmt_enrolment(.data$enrolment, .data$enrolment_status),
+      low_income = fmt_pct(.data$pct_low_income),
+      parent_no_credential = fmt_pct(.data$pct_no_credential),
+      first_language_not_english = fmt_pct(.data$pct_not_english)
+    )
+}
+
 mod_matcher_ui <- function(id) {
   ns <- NS(id)
   
@@ -128,9 +146,9 @@ mod_matcher_ui <- function(id) {
       class = "atlas-matcher-header",
       div(
         div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
-        h1(class = "atlas-title", "Find a similar school"),
+        uiOutput(ns("workflow_title")),
         uiOutput(ns("anchor_subtitle")),
-        p(class = "atlas-next-step", "Select a row to replace the comparison school.")
+        uiOutput(ns("workflow_guidance"))
       ),
       actionButton(
         ns("back_overview"), "<- Back to overview",
@@ -138,82 +156,200 @@ mod_matcher_ui <- function(id) {
       )
     ),
     
-    div(
-      class = "atlas-card",
-      
-      h2(class = "h5 fw-bold", "What should be similar?"),
-      p(
-        class = "text-muted",
-        "Choose which reported background factors should be similar. Matches use the same board, grade range, and school year."
-      ),
-      
-      div(
-        class = "atlas-matcher-factors",
-        shinyWidgets::checkboxGroupButtons(
-          inputId = ns("factors"),
-          label = NULL,
-          choices = c(
-            "Low-income share" = "pct_low_income",
-            "Parents without credentials" = "pct_no_credential",
-            "First language not English" = "pct_not_english"
-          ),
-          selected = c("pct_low_income", "pct_no_credential", "pct_not_english"),
-          justified = FALSE,
-          checkIcon = list(yes = icon("check"))
-        )
-      ),
-      
-      uiOutput(ns("match_status")),
-      reactableOutput(ns("match_table")),
-      
-      div(
-        class = "mt-3",
-        uiOutput(ns("selection_summary")),
-        actionButton(
-          ns("confirm_match"),
-          "Compare selected school ->",
-          class = "atlas-btn-primary"
-        )
-      ),
-      
-      tags$details(
-        class = "mt-4",
-        tags$summary("How are matches ranked?"),
-        p(
-          class = "atlas-footnote mt-2",
-          paste(
-            "Candidates are in the same school board, grade range,",
-            "and school year as the reference school.",
-            "Average gap is the mean absolute difference across",
-            "your selected factors, with equal weight for each factor.",
-            "Lower values mean more similar reported backgrounds.",
-            "Ties share a rank."
-          )
-        ),
-        p(
-          class = "atlas-footnote",
-          paste(
-            "Differences are candidate minus reference school,",
-            "in percentage points (pp).",
-            "Schools missing any selected factor are excluded.",
-            "Similar backgrounds do not imply equal resources",
-            "or school quality."
-          )
-        )
-      )
-    )
+    uiOutput(ns("workflow"))
   )
 }
 
 
 mod_matcher_server <- function(id, app_state, atlas_data) {
   moduleServer(id, function(input, output, session) {
+    ns <- session$ns
     
     factor_labels <- c(
       pct_low_income = "Low-income share",
       pct_no_credential = "Parents without credentials",
       pct_not_english = "First language not English"
     )
+
+    directory_rows <- reactive({
+      school_directory_rows(atlas_data$schools, app_state$year)
+    })
+
+    directory_selected_id <- reactive({
+      row <- getReactableState("school_directory", "selected", session = session)
+      schools <- directory_rows()
+      if (length(row) != 1L || is.na(row) || row < 1L || row > nrow(schools)) {
+        return(NULL)
+      }
+      schools$school_number[[row]]
+    })
+
+    output$workflow_title <- renderUI({
+      h1(
+        class = "atlas-title",
+        if (identical(app_state$change_target, "A")) "Choose a source school" else "Find a similar school"
+      )
+    })
+
+    output$workflow_guidance <- renderUI({
+      p(
+        class = "atlas-next-step",
+        if (identical(app_state$change_target, "A")) {
+          "Search and select any Ontario school, then confirm to use it as the source."
+        } else {
+          "Select a row to replace the comparison school."
+        }
+      )
+    })
+
+    output$workflow <- renderUI({
+      if (identical(app_state$change_target, "A")) {
+        return(div(
+          class = "atlas-card",
+          h2(class = "h5 fw-bold", "Available schools"),
+          p(
+            class = "text-muted",
+            paste("Schools for", fmt_year_short(app_state$year),
+                  "are listed alphabetically. Search by school, board, type, or level.")
+          ),
+          uiOutput(ns("directory_status")),
+          reactableOutput(ns("school_directory")),
+          div(
+            class = "mt-3",
+            uiOutput(ns("directory_selection_summary")),
+            actionButton(
+              ns("confirm_directory_school"),
+              "Use selected school as source ->",
+              class = "atlas-btn-primary"
+            )
+          )
+        ))
+      }
+
+      div(
+        class = "atlas-card",
+        h2(class = "h5 fw-bold", "What should be similar?"),
+        p(
+          class = "text-muted",
+          "Choose which reported background factors should be similar. Matches use the same board, grade range, and school year."
+        ),
+        div(
+          class = "atlas-matcher-factors",
+          shinyWidgets::checkboxGroupButtons(
+            inputId = ns("factors"),
+            label = NULL,
+            choices = c(
+              "Low-income share" = "pct_low_income",
+              "Parents without credentials" = "pct_no_credential",
+              "First language not English" = "pct_not_english"
+            ),
+            selected = c("pct_low_income", "pct_no_credential", "pct_not_english"),
+            justified = FALSE,
+            checkIcon = list(yes = icon("check"))
+          )
+        ),
+        uiOutput(ns("match_status")),
+        reactableOutput(ns("match_table")),
+        div(
+          class = "mt-3",
+          uiOutput(ns("selection_summary")),
+          actionButton(
+            ns("confirm_match"),
+            "Compare selected school ->",
+            class = "atlas-btn-primary"
+          )
+        ),
+        tags$details(
+          class = "mt-4",
+          tags$summary("How are matches ranked?"),
+          p(
+            class = "atlas-footnote mt-2",
+            paste(
+              "Candidates are in the same school board, grade range,",
+              "and school year as the reference school.",
+              "Average gap is the mean absolute difference across",
+              "your selected factors, with equal weight for each factor.",
+              "Lower values mean more similar reported backgrounds.",
+              "Ties share a rank."
+            )
+          ),
+          p(
+            class = "atlas-footnote",
+            paste(
+              "Differences are candidate minus reference school,",
+              "in percentage points (pp).",
+              "Schools missing any selected factor are excluded.",
+              "Similar backgrounds do not imply equal resources",
+              "or school quality."
+            )
+          )
+        )
+      )
+    })
+
+    output$directory_status <- renderUI({
+      n <- nrow(directory_rows())
+      p(class = "text-muted mt-3", role = "status", paste(n, "schools available"))
+    })
+
+    output$school_directory <- renderReactable({
+      rows <- directory_rows()
+      reactable(
+        rows,
+        columns = list(
+          school_number = colDef(show = FALSE),
+          school_name = colDef(name = "School", minWidth = 250),
+          board_name = colDef(name = "School board", minWidth = 180),
+          school_type = colDef(name = "Type", minWidth = 100),
+          school_level = colDef(name = "Level", minWidth = 110),
+          grade_range = colDef(name = "Grades", minWidth = 90),
+          enrolment = colDef(name = "Enrolment", minWidth = 100, align = "right"),
+          low_income = colDef(name = "Low-income share", minWidth = 130, align = "right"),
+          parent_no_credential = colDef(name = "Parents without credential", minWidth = 180, align = "right"),
+          first_language_not_english = colDef(name = "First language not English", minWidth = 170, align = "right")
+        ),
+        selection = "single",
+        onClick = "select",
+        searchable = TRUE,
+        defaultPageSize = 10,
+        showPageSizeOptions = TRUE,
+        pageSizeOptions = c(10, 20, 50),
+        paginationType = "simple",
+        defaultSorted = list(school_name = "asc"),
+        highlight = TRUE,
+        bordered = FALSE,
+        class = "atlas-school-directory",
+        theme = reactableTheme(
+          color = ATLAS_PALETTE$ink,
+          backgroundColor = ATLAS_PALETTE$surface,
+          borderColor = ATLAS_PALETTE$border,
+          highlightColor = ATLAS_PALETTE$highlight,
+          rowSelectedStyle = list(backgroundColor = ATLAS_PALETTE$highlight, fontWeight = "600"),
+          style = list(fontFamily = "inherit", fontSize = "14px")
+        )
+      )
+    })
+
+    output$directory_selection_summary <- renderUI({
+      id <- directory_selected_id()
+      if (is.null(id)) return(p(class = "text-muted", "Select a school to set the source."))
+      school <- directory_rows()[match(id, directory_rows()$school_number), ]
+      p(strong("Selected source: "), school$school_name)
+    })
+
+    observeEvent(input$confirm_directory_school, {
+      chosen <- directory_selected_id()
+      if (is.null(chosen)) {
+        showNotification("Select a school from the list first.", type = "message")
+        return()
+      }
+
+      app_state$school_a_id <- chosen
+      navigate_back(app_state, fallback = "compare")
+      if (!identical(isolate(app_state$active_view), "compare")) {
+        navigate_to(app_state, "compare", record_history = FALSE)
+      }
+    })
     
     # Keep the opposite school as the reference.
     reference_id <- reactive({
@@ -294,6 +430,14 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
     })
     
     output$anchor_subtitle <- renderUI({
+      if (identical(app_state$change_target, "A")) {
+        return(p(
+          class = "atlas-subtitle",
+          paste("Select a source school for", fmt_year_short(app_state$year),
+                "| the other school will stay as your comparison target.")
+        ))
+      }
+
       ref <- reference_row()
       
       if (nrow(ref) != 1) {
@@ -502,7 +646,7 @@ mod_matcher_server <- function(id, app_state, atlas_data) {
         )
       }
     })
-    
+
     observeEvent(input$back_overview, {
       navigate_back(app_state, fallback = "compare")
     })
