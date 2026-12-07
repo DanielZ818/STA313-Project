@@ -51,21 +51,11 @@ test_that("comparison strip preserves suppressed enrolment status", {
   expect_equal(compare_strip_text(c(.1, NA), measure = "pct_low_income"), c("10%", "No data"))
 })
 
-test_that("both Step 2 dot-pair charts explain their marker shapes", {
+test_that("both Step 2 dot-pair charts render dynamic colour-coded marker legends", {
   ui <- as.character(compare_tabs_ui(NS("compare"), TRUE))
 
-  expect_equal(
-    length(regmatches(ui, gregexpr("Circle = School A", ui, fixed = TRUE))[[1]]),
-    2L
-  )
-  expect_equal(
-    length(regmatches(ui, gregexpr("diamond = School B", ui, fixed = TRUE))[[1]]),
-    2L
-  )
-  expect_equal(
-    length(regmatches(ui, gregexpr("vertical tick = School A board median", ui, fixed = TRUE))[[1]]),
-    2L
-  )
+  expect_match(ui, "compare-bg_dotpair_key", fixed = TRUE)
+  expect_match(ui, "compare-ach_dotpair_key", fixed = TRUE)
 })
 
 test_that("the board median table header fits its allocated column", {
@@ -81,7 +71,7 @@ test_that("secondary comparisons keep background and enrolment but omit achievem
   expect_false(compare_achievement_available(secondary, elementary))
   expect_identical(
     unname(compare_strip_choices_for_level(FALSE)),
-    unname(compare_strip_choices[1:5])
+    unname(compare_strip_choices[1:6])
   )
 
   ui <- as.character(compare_tabs_ui(NS("compare"), FALSE))

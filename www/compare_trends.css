@@ -31,6 +31,22 @@
   margin-bottom: 1rem;
 }
 
+.atlas-view .compare-actions .form-group {
+  margin-bottom: 0;
+}
+
+.atlas-view .compare-actions .form-select {
+  min-height: 38px;
+}
+
+.atlas-view .strip-controls .form-group {
+  margin-bottom: 0;
+}
+
+.atlas-view .strip-controls .checkbox {
+  margin-bottom: 0.4rem;
+}
+
 .atlas-view .atlas-card {
   min-width: 0;
 }
@@ -98,6 +114,29 @@
 
 .modal-dialog {
   max-width: min(960px, calc(100vw - 2rem));
+}
+
+.atlas-strip-plot-wrap {
+  position: relative;
+}
+
+.atlas-strip-year-box {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(32, 107, 98, 0.08);
+  border: 1.5px solid var(--atlas-accent, #206B62);
+  border-radius: 3px;
+  box-sizing: border-box;
+  display: none;
+  transition: left 120ms ease, width 120ms ease;
+}
+
+#compare-year_strip_plot {
+  cursor: pointer;
+}
+
+#compare-year_strip_plot.recalculating {
+  opacity: 1 !important;
 }
 
 .modal-body {
