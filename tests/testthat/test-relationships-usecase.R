@@ -124,7 +124,8 @@ test_that("relationships server applies scope and keeps shared year synchronized
 
       session$setInputs(tab = "boards", a = "B1", b = "B2")
       session$flushReact()
-      expect_true(is.character(output$board_indicator_table))
+      expect_match(output$board_indicator_key$html, "Board 1", fixed = TRUE)
+      expect_match(output$board_indicator_key$html, "Board 2", fixed = TRUE)
     }
   )
 })

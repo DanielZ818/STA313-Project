@@ -18,7 +18,7 @@
 .r3-view h3 { margin:2px 0 12px; font-size:21px; }
 .r3-view .r3-answer {
   background: #F4F7F5;
-  border-left: 4px solid var(--atlas-focus, #CC79A7);
+  border-left: 4px solid var(--atlas-focus, #D55E00);
   color: #35443C;
   padding: 10px 13px;
   margin: 9px 0;
@@ -27,8 +27,104 @@
   color: #111827;
   font-weight: 700;
 }
+.r3-view .r3-slope-sub {
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 6px 0 8px;
+  color: #24352C;
+}
+.r3-view .r3-slope-badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.r3-view .r3-slope-pos {
+  background: #DCFCE7;
+  color: #15803D;
+  border: 1px solid #86EFAC;
+}
+.r3-view .r3-slope-neg {
+  background: #FEE2E2;
+  color: #DC2626;
+  border: 1px solid #FCA5A5;
+}
+.r3-view .r3-slope-neutral {
+  background: #E5ECE6;
+  color: var(--atlas-ink-strong, #21413C);
+}
 .r3-view summary { cursor:pointer; color:var(--atlas-ink-strong, #21413C); padding:5px 0; }
-.r3-view .r3-inside { padding-top:7px; }
+.r3-view .r3-section {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--atlas-hairline, #DCE5DF);
+}
+.r3-view .r3-section-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--atlas-ink-strong, #21413C);
+  margin-bottom: 0.35rem;
+}
+.r3-view .r3-inside { padding-top: 4px; }
+.r3-view .r3-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.r3-view .r3-ctrl {
+  min-width: 0;
+}
+.r3-view .r3-ctrl .form-group {
+  margin-bottom: 0;
+  width: 100% !important;
+}
+.r3-view .r3-ctrl-year {
+  flex: 0 0 135px;
+}
+.r3-view .r3-ctrl-grade {
+  flex: 0 0 85px;
+}
+.r3-view .r3-ctrl-test {
+  flex: 0 0 145px;
+}
+.r3-view .r3-ctrl-bg,
+.r3-view .r3-ctrl-scope {
+  flex: 1 1 260px;
+}
+
+/* Match multi-select Geographic scope picker to the adjacent selects and
+ * display checkmarks on the left of selected board items. */
+.r3-view .r3-ctrl-scope .bootstrap-select {
+  width: 100% !important;
+}
+.r3-view .r3-ctrl-scope .bootstrap-select > .dropdown-toggle {
+  background-color: #fff;
+  border: 1px solid var(--atlas-border, #cfdad2);
+  border-radius: 10px;
+  color: var(--atlas-ink, #203F3B);
+  font-weight: 400;
+  min-height: 38px;
+}
+.r3-view .r3-ctrl-scope .bootstrap-select .filter-option-inner-inner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r3-view .r3-ctrl-scope .bootstrap-select.show-tick .dropdown-menu li a {
+  position: relative;
+  padding-left: 2rem;
+  padding-right: 0.75rem;
+}
+.r3-view .r3-ctrl-scope .bootstrap-select.show-tick .dropdown-menu .selected span.check-mark {
+  position: absolute;
+  left: 0.65rem;
+  right: auto;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--atlas-accent, #206B62);
+}
 .r3-view .r3-help { color:#516158; font-size:14px; }
 .r3-view .r3-context { color:#304E40; margin-bottom:3px; }
 .r3-view .r3-selected-school {
@@ -51,9 +147,147 @@
   .r3-view { padding:8px; }
   .r3-view .r3-box { padding:12px; }
 }
+.r3-view .r3-explore-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 295px;
+  align-items: start;
+  gap: 1.15rem;
+  margin-bottom: 0.75rem;
+}
+.r3-view .r3-explore-main {
+  min-width: 0;
+}
+.r3-view .r3-board-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+.r3-view .r3-board-split-plot,
+.r3-view .r3-board-split-table {
+  min-width: 0;
+}
+.r3-view .r3-board-split-table {
+  overflow-x: auto;
+  font-size: 0.86rem;
+}
+.r3-view .r3-board-split-table table {
+  width: 100%;
+  margin-bottom: 0;
+}
+.r3-view .r3-plot-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.65rem 0 0.35rem;
+}
+.r3-view .r3-plot-toolbar .form-group,
+.r3-view .r3-plot-toolbar .checkbox {
+  margin-bottom: 0;
+}
+.r3-view .r3-plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 1rem;
+  font-size: 0.84rem;
+  color: var(--atlas-ink-muted, #536a64);
+}
+.r3-view .r3-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.r3-view .r3-swatch-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.r3-view .r3-swatch-all {
+  background: rgba(135, 149, 141, 0.55);
+}
+.r3-view .r3-swatch-range {
+  background: rgba(213, 94, 0, 0.78);
+  border: 1.5px solid var(--atlas-focus, #D55E00);
+}
+.r3-view .r3-swatch-line {
+  display: inline-block;
+  width: 20px;
+  height: 0;
+}
+.r3-view .r3-swatch-overall {
+  border-top: 2px solid #263D32;
+}
+.r3-view .r3-swatch-highlight {
+  border-top: 2.5px dashed #8C2D04;
+}
+.r3-view .r3-plot-wrap {
+  position: relative;
+}
+.r3-view .r3-plot-wrap .shiny-plot-output.recalculating {
+  opacity: 1 !important;
+}
+.r3-view .r3-hover-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+  max-width: 310px;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--atlas-border, #cfdad2);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 4px 14px rgba(32, 63, 59, 0.16);
+  color: var(--atlas-ink-strong, #21413c);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.r3-view .r3-hover-tooltip-meta {
+  color: var(--atlas-ink-muted, #536a64);
+  font-size: 0.78rem;
+  margin-bottom: 0.2rem;
+}
+
+/* Inverted two-colour range slider for Gaps over time: left wing blue
+ * (<= left cutoff), right wing orange (>= right cutoff), excluded middle
+ * muted grey, with handles dead-center on the track. */
+.r3-view .r3-outer-slider .irs--shiny .irs-line {
+  background: var(--atlas-a, #0072B2);
+  border: none;
+  height: 7px;
+  top: 25px;
+  border-radius: 4px;
+}
+.r3-view .r3-outer-slider .irs--shiny .irs-bar {
+  background: #E2E8E4;
+  border-top: 1px solid #C7D3CB;
+  border-bottom: 1px solid #C7D3CB;
+  height: 7px;
+  top: 25px;
+}
+.r3-view .r3-outer-slider .irs--shiny .irs-handle {
+  top: 18px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.r3-view .r3-outer-slider .irs--shiny .irs-handle.from,
+.r3-view .r3-outer-slider .irs--shiny .irs-from {
+  background-color: var(--atlas-a, #0072B2);
+  color: #FFFFFF;
+}
+.r3-view .r3-outer-slider .irs--shiny .irs-handle.to,
+.r3-view .r3-outer-slider .irs--shiny .irs-to {
+  background-color: var(--atlas-b, #E69F00);
+  color: #1C2B27;
+  font-weight: 600;
+}
 .r3-view .r3-benchmark {display:flex; flex-wrap:wrap; align-items:flex-start; gap:1rem; margin-bottom:1rem;}
 .r3-view .r3-benchmark > div {flex:2 1 24rem; min-width:0;}
-.r3-view .r3-province-card {flex:1 1 18rem; min-width:0; padding:1rem; border:1px solid var(--atlas-border,#cfdad2); border-radius:10px; background:#f8faf9; overflow-x:auto;}
+.r3-view .r3-province-card {min-width:0; padding:1rem; border:1px solid var(--atlas-border,#cfdad2); border-radius:10px; background:#f8faf9; overflow-x:auto;}
 .r3-view .r3-province-card h4 {font:inherit; font-size:1.25rem; font-weight:600; margin:0 0 .35rem;}
 .r3-view .r3-province-card > .shiny-text-output {font-size:.9em; color:var(--atlas-ink-muted,#536a64);}
 .r3-view .r3-province-current {display:flex; align-items:baseline; justify-content:space-between; gap:.8rem; margin:.75rem 0 .4rem;}
@@ -85,6 +319,10 @@
 /* Keep plot details and controls usable when the page is narrower than a
  * desktop monitor. The plot can shrink; its detail text must remain visible. */
 @media (max-width: 900px) {
+  .r3-view .r3-explore-layout,
+  .r3-view .r3-board-split {
+    grid-template-columns: 1fr;
+  }
   .r3-view .r3-benchmark > div,
   .r3-view .r3-province-card {
     flex-basis: 100%;
