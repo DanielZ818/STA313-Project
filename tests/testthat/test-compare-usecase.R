@@ -52,7 +52,7 @@ test_that("comparison strip preserves suppressed enrolment status", {
 })
 
 test_that("both Step 2 dot-pair charts explain their marker shapes", {
-  ui <- as.character(mod_compare_trends_ui("compare"))
+  ui <- as.character(compare_tabs_ui(NS("compare"), TRUE))
 
   expect_equal(
     length(regmatches(ui, gregexpr("Circle = School A", ui, fixed = TRUE))[[1]]),
@@ -71,6 +71,26 @@ test_that("both Step 2 dot-pair charts explain their marker shapes", {
 test_that("the board median table header fits its allocated column", {
   expect_identical(compare_table_board_median_name, "School A board median")
   expect_gte(compare_table_board_median_min_width, 200)
+})
+
+test_that("secondary comparisons keep background and enrolment but omit achievement", {
+  elementary <- tibble(school_level = "Elementary")
+  secondary <- tibble(school_level = "Secondary")
+
+  expect_true(compare_achievement_available(elementary, elementary))
+  expect_false(compare_achievement_available(secondary, elementary))
+  expect_identical(
+    unname(compare_strip_choices_for_level(FALSE)),
+    unname(compare_strip_choices[1:5])
+  )
+
+  ui <- as.character(compare_tabs_ui(NS("compare"), FALSE))
+  actions <- as.character(compare_actions_ui(NS("compare"), FALSE))
+  expect_match(ui, "Student background")
+  expect_match(ui, "Over time")
+  expect_false(grepl("Achievement|Grade 3|Grade 6", ui))
+  expect_false(grepl("Explore trends|Explore relationship", actions))
+  expect_match(actions, "compare-year")
 })
 
 test_that("trend segments mark carried-forward assessment years as dashed", {

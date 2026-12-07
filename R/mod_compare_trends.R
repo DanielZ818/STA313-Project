@@ -88,6 +88,108 @@ compare_strip_choices <- c(
   "Grade 6 Mathematics" = "pct_g6_math"
 )
 
+compare_achievement_available <- function(record_a, record_b) {
+  nrow(record_a) == 1L && nrow(record_b) == 1L &&
+    identical(as.character(record_a$school_level[[1]]), "Elementary") &&
+    identical(as.character(record_b$school_level[[1]]), "Elementary")
+}
+
+compare_strip_choices_for_level <- function(achievement_available) {
+  if (isTRUE(achievement_available)) return(compare_strip_choices)
+  compare_strip_choices[!grepl("^Grade [36]", names(compare_strip_choices))]
+}
+
+compare_actions_ui <- function(ns, achievement_available) {
+  div(
+    class = "compare-actions d-flex flex-wrap justify-content-end align-items-center gap-2 my-3",
+    if (isTRUE(achievement_available)) {
+      actionButton(ns("open_trends"), compare_labels$trends_button, class = "atlas-btn-primary")
+    },
+    if (isTRUE(achievement_available)) {
+      actionButton(ns("open_relationships"), "Explore relationship ->", class = "atlas-btn-primary")
+    },
+    selectInput(
+      ns("year"),
+      label = NULL,
+      choices = setNames(ATLAS_YEARS, fmt_year_short(ATLAS_YEARS)),
+      selected = ATLAS_DEFAULT_YEAR,
+      width = "130px",
+      selectize = FALSE
+    )
+  )
+}
+
+compare_tabs_ui <- function(ns, achievement_available, selected_tab = "overview") {
+  overview <- tabPanel(
+    compare_labels$tab_overview,
+    value = "overview",
+    p(class = "atlas-subtitle mt-3", compare_labels$question_overview),
+    h2(class = "h5 fw-bold mt-3", compare_labels$heading_bg_table),
+    p(class = "text-muted small", "Reported school indicators (%). The board median is shown for context, not as a target."),
+    reactableOutput(ns("background_table")),
+    if (isTRUE(achievement_available)) tagList(
+      h2(class = "h5 fw-bold mt-4", compare_labels$heading_ach_table),
+      p(class = "text-muted small", "Students meeting the provincial standard (%). Compare like grades and assessments."),
+      reactableOutput(ns("achievement_table")),
+      uiOutput(ns("gap_sentence"))
+    ),
+    h2(class = "h5 fw-bold mt-4", compare_labels$heading_strip),
+    selectInput(
+      ns("strip_measure"),
+      label = "Measure",
+      choices = compare_strip_choices_for_level(achievement_available),
+      selected = "enrolment",
+      width = "260px",
+      selectize = FALSE
+    ),
+    reactableOutput(ns("year_strip")),
+    uiOutput(ns("strip_note"))
+  )
+
+  background <- tabPanel(
+    compare_labels$tab_background,
+    value = "background",
+    p(class = "atlas-subtitle mt-3", compare_labels$question_background),
+    uiOutput(ns("bg_takeaway")),
+    p(
+      class = "atlas-dotpair-key",
+      "Circle = School A; diamond = School B; vertical tick = School A board median."
+    ),
+    plotOutput(ns("bg_dotpair"), height = "300px")
+  )
+
+  panels <- list(overview, background)
+  if (isTRUE(achievement_available)) {
+    panels <- append(panels, list(tabPanel(
+      compare_labels$tab_achievement,
+      value = "achievement",
+      p(class = "atlas-subtitle mt-3", compare_labels$question_achievement),
+      radioButtons(
+        ns("ach_grade"),
+        label = NULL,
+        choices = c("Both grades" = "both", "Grade 3" = "g3", "Grade 6" = "g6"),
+        selected = "both",
+        inline = TRUE
+      ),
+      uiOutput(ns("ach_takeaway")),
+      p(
+        class = "atlas-dotpair-key",
+        "Circle = School A; diamond = School B; vertical tick = School A board median."
+      ),
+      plotOutput(ns("ach_dotpair"), height = "330px")
+    )))
+  }
+
+  if (!selected_tab %in% vapply(panels, function(panel) panel$attribs$`data-value`, character(1))) {
+    selected_tab <- "overview"
+  }
+
+  do.call(tabsetPanel, c(
+    list(id = ns("tab"), type = "pills", selected = selected_tab),
+    panels
+  ))
+}
+
 compare_rows_for_records <- function(record_a, record_b, measures) {
   if (nrow(record_a) != 1L || nrow(record_b) != 1L) {
     return(data.frame(
@@ -184,8 +286,7 @@ mod_compare_trends_ui <- function(id) {
       div(
         div(class = "atlas-kicker", "STEP 2 / COMPARE SCHOOLS"),
         h1(class = "atlas-title", compare_labels$page_title),
-        p(class = "atlas-subtitle", compare_labels$page_subtitle),
-        p(class = "atlas-next-step", "Choose a tab to compare backgrounds, achievement, or trends.")
+        uiOutput(ns("page_guidance"))
       ),
       actionButton(ns("back_to_map"), "<- Back to map", class = "atlas-btn-ghost")
     ),
@@ -193,92 +294,16 @@ mod_compare_trends_ui <- function(id) {
     # Side-by-side A / B header cards
     uiOutput(ns("school_cards")),
 
-    div(
-      class = "compare-actions d-flex flex-wrap justify-content-end align-items-center gap-2 my-3",
-      actionButton(ns("open_trends"), compare_labels$trends_button, class = "atlas-btn-primary"),
-      actionButton(ns("open_relationships"), "Explore relationship ->", class = "atlas-btn-primary"),
-      selectInput(
-        ns("year"),
-        label = NULL,
-        choices = setNames(ATLAS_YEARS, fmt_year_short(ATLAS_YEARS)),
-        selected = ATLAS_DEFAULT_YEAR,
-        width = "130px",
-        selectize = FALSE
-      )
-    ),
+    uiOutput(ns("compare_actions")),
 
     uiOutput(ns("status")),
 
     div(
       class = "atlas-card compare-chart-card",
 
-      tabsetPanel(
-        id = ns("tab"),
-        type = "pills",
+      uiOutput(ns("compare_tabs")),
 
-        tabPanel(
-          compare_labels$tab_overview,
-          value = "overview",
-          p(class = "atlas-subtitle mt-3", compare_labels$question_overview),
-
-          h2(class = "h5 fw-bold mt-3", compare_labels$heading_bg_table),
-          p(class = "text-muted small", "Reported school indicators (%). The board median is shown for context, not as a target."),
-          reactableOutput(ns("background_table")),
-
-          h2(class = "h5 fw-bold mt-4", compare_labels$heading_ach_table),
-          p(class = "text-muted small", "Students meeting the provincial standard (%). Compare like grades and assessments."),
-          reactableOutput(ns("achievement_table")),
-          uiOutput(ns("gap_sentence")),
-
-          h2(class = "h5 fw-bold mt-4", compare_labels$heading_strip),
-          selectInput(
-            ns("strip_measure"),
-            label = "Measure",
-            choices = compare_strip_choices,
-            selected = "enrolment",
-            width = "260px",
-            selectize = FALSE
-          ),
-          reactableOutput(ns("year_strip")),
-          uiOutput(ns("strip_note"))
-        ),
-
-        tabPanel(
-          compare_labels$tab_background,
-          value = "background",
-          p(class = "atlas-subtitle mt-3", compare_labels$question_background),
-          uiOutput(ns("bg_takeaway")),
-          p(
-            class = "atlas-dotpair-key",
-            "Circle = School A; diamond = School B; vertical tick = School A board median."
-          ),
-          plotOutput(ns("bg_dotpair"), height = "300px")
-        ),
-
-        tabPanel(
-          compare_labels$tab_achievement,
-          value = "achievement",
-          p(class = "atlas-subtitle mt-3", compare_labels$question_achievement),
-          radioButtons(
-            ns("ach_grade"),
-            label = NULL,
-            choices = c("Both grades" = "both", "Grade 3" = "g3", "Grade 6" = "g6"),
-            selected = "both",
-            inline = TRUE
-          ),
-          uiOutput(ns("ach_takeaway")),
-          p(
-            class = "atlas-dotpair-key",
-            "Circle = School A; diamond = School B; vertical tick = School A board median."
-          ),
-          plotOutput(ns("ach_dotpair"), height = "330px")
-        )
-      ),
-
-      p(
-        class = "atlas-footnote mt-3 mb-0",
-        "pp = percentage points. | Compare like grades and assessments; unavailable results appear as \"No data.\""
-      )
+      uiOutput(ns("compare_footnote"))
     )
   )
 }
@@ -315,6 +340,47 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
       }
 
       NULL
+    })
+
+    achievement_available <- reactive({
+      compare_achievement_available(school_a_row(), school_b_row())
+    })
+
+    output$page_guidance <- renderUI({
+      if (achievement_available()) {
+        tagList(
+          p(class = "atlas-subtitle", compare_labels$page_subtitle),
+          p(class = "atlas-next-step", "Choose a tab to compare backgrounds, achievement, or trends.")
+        )
+      } else {
+        tagList(
+          p(class = "atlas-subtitle", "Compare student backgrounds and enrolment for these schools."),
+          p(class = "atlas-next-step", "Achievement results are shown for elementary schools only.")
+        )
+      }
+    })
+
+    output$compare_footnote <- renderUI({
+      if (achievement_available()) {
+        p(
+          class = "atlas-footnote mt-3 mb-0",
+          "pp = percentage points. | Compare like grades and assessments; unavailable results appear as \"No data.\""
+        )
+      } else {
+        p(
+          class = "atlas-footnote mt-3 mb-0",
+          "Reported background percentages and enrolment are shown for each school; suppressed counts are marked when needed."
+        )
+      }
+    })
+
+    output$compare_actions <- renderUI({
+      compare_actions_ui(ns, achievement_available())
+    })
+
+    output$compare_tabs <- renderUI({
+      selected_tab <- if (is.null(input$tab)) "overview" else input$tab
+      compare_tabs_ui(ns, achievement_available(), selected_tab)
     })
 
     output$status <- renderUI({
@@ -438,11 +504,13 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
     })
 
     output$achievement_table <- renderReactable({
+      req(achievement_available())
       req(is.null(problem_message()))
       compare_table(compare_achievement)
     })
 
     output$gap_sentence <- renderUI({
+      req(achievement_available())
       req(is.null(problem_message()))
       div(class = "mt-2", gap_takeaway(compare_achievement))
     })
@@ -454,6 +522,11 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
 
       history_a <- history[history$role == "A", ]
       history_b <- history[history$role == "B", ]
+
+      if (!achievement_available() &&
+          !measure %in% compare_strip_choices_for_level(FALSE)) {
+        measure <- "enrolment"
+      }
 
       a_values <- history_a[[measure]][match(ATLAS_YEARS, history_a$year)]
       b_values <- history_b[[measure]][match(ATLAS_YEARS, history_b$year)]
@@ -613,6 +686,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
     trend_year <- reactiveVal(ATLAS_DEFAULT_YEAR)
 
     observeEvent(input$open_trends, {
+      req(achievement_available())
       trend_year(app_state$year)
 
       showModal(modalDialog(
@@ -840,6 +914,7 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
     })
 
     observeEvent(input$open_relationships, {
+      req(achievement_available())
       rec_a <- school_a_row()
 
       if (nrow(rec_a) == 1L) {

@@ -18,6 +18,8 @@
 
 ## Compare and trends
 
+- Action: Select a secondary school from the map, click “Compare with another school”, and inspect Overview and the available tabs.
+  Expected: The button remains available; Compare shows student-background indicators and enrolment history, while achievement tables, tabs, trends, and achievement-only year-strip measures are omitted.
 - Action: Open Compare, switch among Overview, Student background, and Achievement, then change the year and history-strip measure.
   Expected: The Compare step and next-action instruction are visible; tables, gap summaries, dot-pair charts, and the eight-year strip update; board-median table headers are fully visible; both dot-pair charts visibly define circle, diamond, and board-median tick marks; the selected year column is visibly highlighted and suppressed enrolment is shown as “Suppressed (SP)”.
 - Action: At 1050 x 720 and 1200 x 768, open Student background and Achievement from the top of Compare; inspect each chart's accessibility text in the browser accessibility tree.
