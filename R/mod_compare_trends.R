@@ -125,30 +125,18 @@ compare_actions_ui <- function(ns, achievement_available, selected_year = ATLAS_
   )
 }
 
-compare_tabs_ui <- function(ns, achievement_available, selected_tab = "overview") {
-  overview <- tabPanel(
-    compare_labels$tab_overview,
-    value = "overview",
-    p(class = "atlas-subtitle mt-3", compare_labels$question_overview),
-    h2(class = "h5 fw-bold mt-3", compare_labels$heading_bg_table),
-    p(class = "text-muted small", "Reported school indicators (%). The board median is shown for context, not as a target."),
-    reactableOutput(ns("background_table")),
-    if (isTRUE(achievement_available)) tagList(
-      h2(class = "h5 fw-bold mt-4", compare_labels$heading_ach_table),
-      p(class = "text-muted small", "Students meeting the provincial standard (%). Compare like grades and assessments."),
-      reactableOutput(ns("achievement_table")),
-      uiOutput(ns("gap_sentence"))
-    ),
-    div(class = "atlas-kicker mt-4", "STEP 2 / TRENDS OVER TIME"),
+compare_over_time_ui <- function(ns, achievement_available, selected_measure = "enrolment") {
+  tagList(
+    div(class = "atlas-kicker", "STEP 2 / TRENDS OVER TIME"),
     h2(class = "h5 fw-bold mt-1", compare_labels$heading_strip),
-    p(class = "text-muted small mb-2", "Click any year on the chart to inspect that year across the tables above."),
+    p(class = "text-muted small mb-2", "Click any year on the chart to inspect that year in the comparison card above."),
     div(
       class = "strip-controls d-flex flex-wrap align-items-end gap-3 mb-2",
       selectInput(
         ns("strip_measure"),
         label = "Measure",
         choices = compare_strip_choices_for_level(achievement_available),
-        selected = "enrolment",
+        selected = selected_measure,
         width = "260px",
         selectize = FALSE
       ),
@@ -162,6 +150,23 @@ compare_tabs_ui <- function(ns, achievement_available, selected_tab = "overview"
     uiOutput(ns("strip_readout")),
     reactableOutput(ns("year_strip")),
     uiOutput(ns("strip_note"))
+  )
+}
+
+compare_tabs_ui <- function(ns, achievement_available, selected_tab = "overview") {
+  overview <- tabPanel(
+    compare_labels$tab_overview,
+    value = "overview",
+    p(class = "atlas-subtitle mt-3", compare_labels$question_overview),
+    h2(class = "h5 fw-bold mt-3", compare_labels$heading_bg_table),
+    p(class = "text-muted small", "Reported school indicators (%). The board median is shown for context, not as a target."),
+    reactableOutput(ns("background_table")),
+    if (isTRUE(achievement_available)) tagList(
+      h2(class = "h5 fw-bold mt-4", compare_labels$heading_ach_table),
+      p(class = "text-muted small", "Students meeting the provincial standard (%). Compare like grades and assessments."),
+      reactableOutput(ns("achievement_table")),
+      uiOutput(ns("gap_sentence"))
+    )
   )
 
   background <- tabPanel(
@@ -313,7 +318,13 @@ mod_compare_trends_ui <- function(id) {
     div(
       class = "atlas-card compare-chart-card",
 
-      uiOutput(ns("compare_tabs")),
+      uiOutput(ns("compare_tabs"))
+    ),
+
+    div(
+      class = "atlas-card compare-chart-card mt-3",
+
+      uiOutput(ns("compare_over_time")),
 
       uiOutput(ns("compare_footnote"))
     ),
@@ -488,6 +499,15 @@ mod_compare_trends_server <- function(id, app_state, atlas_data) {
     output$compare_tabs <- renderUI({
       selected_tab <- isolate(if (is.null(input$tab)) "overview" else input$tab)
       compare_tabs_ui(ns, achievement_available(), selected_tab)
+    })
+
+    output$compare_over_time <- renderUI({
+      selected_measure <- isolate(input$strip_measure)
+      choices <- compare_strip_choices_for_level(achievement_available())
+      if (is.null(selected_measure) || !selected_measure %in% unname(choices)) {
+        selected_measure <- "enrolment"
+      }
+      compare_over_time_ui(ns, achievement_available(), selected_measure)
     })
 
     output$status <- renderUI({
