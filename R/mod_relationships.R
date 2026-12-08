@@ -171,7 +171,7 @@ mod_relationships_ui <- function(id) {
         tags$h1(class = "atlas-title", "Do schools serving similar communities report similar achievement?"),
         tags$p(
           class = "atlas-subtitle mb-1",
-          "Elementary schools only (Grades 3 & 6). Medians show the middle school's result; trend slopes show the average change in achievement per +1 percentage point in the background measure."
+          "Elementary schools only (Grades 3 & 6). A median is the middle result across schools: half are above it and half below. Trend slopes summarize how achievement tends to vary with community background."
         ),
         tags$p(
           class = "atlas-next-step mb-0",
@@ -279,7 +279,11 @@ mod_relationships_ui <- function(id) {
       "input.tab !== 'time'", ns = id_for,
       box(
         tags$div(class = "r3-group-summary", shiny::uiOutput(id_for("group_label"))),
-        slider("band", "Drag to filter the background range used in the charts below", c(10, 20))
+        slider("band", "Drag to filter the background range used in the charts below", c(10, 20)),
+        tags$p(
+          class = "r3-help mb-0",
+          "The highlighted range is based on community background, not test results: it marks schools whose reported percentage falls between the handles. Other schools stay visible for comparison."
+        )
       )
     ),
     
@@ -426,6 +430,10 @@ mod_relationships_ui <- function(id) {
           htmltools::tagQuery(
             slider("cuts", "Drag handles to set the lower-group (left) and higher-group (right) cutoffs - middle range is excluded", c(5, 20))
           )$find("input.js-range-slider")$addAttrs("data-min-interval" = "1")$allTags()
+        ),
+        tags$p(
+          class = "r3-help mb-0",
+          "Schools between the lower and higher cutoffs are left out. The gap is the higher-share group's median achievement minus the lower-share group's; a negative gap means the higher-share group has a lower median result."
         ),
         tags$script(HTML(sprintf(
           "(function() {
@@ -1866,12 +1874,12 @@ mod_relationships_server <- function(id, app_state, atlas_data) {
       extra <- switch(
         input$tab,
         explore = paste(
-          "Trend lines are linear (OLS) summaries fitted to schools reporting both measures;",
-          "slopes describe average association per +1 percentage point, and narrow slider ranges can be noisy."
+          "A percentage point (pp) is a one-point change in a percentage, such as 10% to 11%. Trend slopes describe the average association across schools; they do not predict an individual school's result or show cause.",
+          "Very narrow slider ranges can make the pattern less stable."
         ),
         boards = paste(
-          "Background dots show medians for schools inside your slider range.",
-          "Scatterplot trend lines are linear (OLS) summaries fitted only to each board's schools inside your selected range (change per +1 percentage point)."
+          "A percentage point (pp) is a one-point change in a percentage, such as 10% to 11%. Trend slopes describe the average association within each board; they do not predict individual results or show cause.",
+          "Each board's background median is the middle reported school value."
         ),
         time = paste(
           "The series skips 2019-20 and 2020-21.",

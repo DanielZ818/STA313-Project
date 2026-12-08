@@ -32,11 +32,11 @@
 ## Relationships
 
 - Action: Open Explore, confirm the elementary-only scope note, switch Geographic scope between All Ontario and a board, click an Ontario scatterplot point, and hover over that highlighted point.
-  Expected: The Explore step, elementary-only note, and question-driven title are visible; the plot title updates its scope and school count, the overall trend line remains visible, clicking highlights the school with a high-contrast white-filled dark ring, and hovering over the highlighted point shows the school's name, board, background percentage, and achievement percentage.
+  Expected: The Explore step, elementary-only note, and question-driven title are visible; the range explanation says it filters by community background rather than achievement; the plot title updates its scope and school count, the overall trend line remains visible, clicking highlights the school with a high-contrast white-filled dark ring, and hovering over the highlighted point shows the school's name, board, background percentage, and achievement percentage.
 - Action: Open Compare boards, inspect the aligned board-indicator dot plot, change the Horizontal axis control away from the top Group schools by measure, and click/hover points in each achievement panel.
   Expected: The board-indicator plot uses one shared 0-100% scale with blue circle / orange diamond Board A/B markers, connectors, and non-clipped right-aligned medians; an inline note clarifies that coloured dots/trends still reflect the top range when axes differ; both achievement panels share axes, display Board A circles and Board B diamonds, and show tooltips on clicked points.
 - Action: Open Gaps over time and adjust the lower/higher cutoff handles.
-  Expected: Panel 1 and Panel 3 use blue/orange for lower/higher groups, while Panel 2 uses neutral dark ink with upward/downward triangles relative to 0 pp (no red/green).
+  Expected: The note explains that schools between cutoffs are excluded and how to interpret a negative gap; Panel 1 and Panel 3 use blue/orange for lower/higher groups, while Panel 2 uses neutral dark ink with upward/downward triangles relative to 0 pp (no red/green).
 
 ## Rendering and responsive checks
 
